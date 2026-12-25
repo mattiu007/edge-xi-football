@@ -13,11 +13,40 @@ export default async function handler(req, res) {
   if(!process.env.EDGE_XI_INGEST_TOKEN || body.token!==process.env.EDGE_XI_INGEST_TOKEN)
     return res.status(401).json({ok:false,error:'Unauthorized. Check the Preview ingest token.'});
   const connection=process.env.POSTGRES_URL||process.env.DATABASE_URL||process.env.NEON_DATABASE_URL;
-  const key=process.env.SPORTAPI_KEY;
   if(!connection) return res.status(503).json({ok:false,error:'Database connection is not configured.'});
-  if(!key) return res.status(503).json({ok:false,error:'SportAPI key is not configured.'});
   try {
     const sql=neon(connection);
+    if(body.mode==='unique') {
+      const UNIQUE_TABLES=['competitions','teams','fixtures','provider_sync_state'];
+      const [uniqueConstraints,uniqueIndexes,primaryKeys]=await Promise.all([
+        sql`SELECT c.relname AS table_name, con.conname AS constraint_name,
+                   pg_get_constraintdef(con.oid) AS definition
+            FROM pg_constraint con JOIN pg_class c ON c.oid=con.conrelid
+            JOIN pg_namespace n ON n.oid=c.relnamespace
+            WHERE n.nspname='public' AND c.relname = ANY(${UNIQUE_TABLES})
+              AND con.contype='u'
+            ORDER BY c.relname,con.conname`,
+        sql`SELECT tablename,indexname,indexdef FROM pg_indexes
+            WHERE schemaname='public' AND tablename = ANY(${UNIQUE_TABLES})
+              AND indexdef ILIKE 'CREATE UNIQUE INDEX%'
+            ORDER BY tablename,indexname`,
+        sql`SELECT c.relname AS table_name, con.conname AS constraint_name,
+                   pg_get_constraintdef(con.oid) AS definition
+            FROM pg_constraint con JOIN pg_class c ON c.oid=con.conrelid
+            JOIN pg_namespace n ON n.oid=c.relnamespace
+            WHERE n.nspname='public' AND c.relname = ANY(${UNIQUE_TABLES})
+              AND con.contype='p'
+            ORDER BY c.relname,con.conname`
+      ]);
+      const fixtureUnique=uniqueIndexes.some(x=>x.tablename==='fixtures' && /\\(provider,\\s*provider_event_id\\)/i.test(x.indexdef)) ||
+        uniqueConstraints.some(x=>x.table_name==='fixtures' && /\\(provider,\\s*provider_event_id\\)/i.test(x.definition));
+      return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,
+        unique_constraints:uniqueConstraints,unique_indexes:uniqueIndexes,primary_keys:primaryKeys,
+        fixture_provider_event_unique:fixtureUnique,
+        safety_note:'Database metadata inspection only. No provider requests and no database writes.'});
+    }
+    const key=process.env.SPORTAPI_KEY;
+    if(!key) return res.status(503).json({ok:false,error:'SportAPI key is not configured.'});
     const [columns,constraints,indexes,providerCounts,syncState,providerResponse]=await Promise.all([
       sql`SELECT table_name,column_name,data_type,udt_name,is_nullable,column_default
           FROM information_schema.columns
