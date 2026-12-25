@@ -81,8 +81,8 @@ export default async function handler(req, res) {
               AND con.contype='p'
             ORDER BY c.relname,con.conname`
       ]);
-      const fixtureUnique=uniqueIndexes.some(x=>x.tablename==='fixtures' && /\\(provider,\\s*provider_event_id\\)/i.test(x.indexdef)) ||
-        uniqueConstraints.some(x=>x.table_name==='fixtures' && /\\(provider,\\s*provider_event_id\\)/i.test(x.definition));
+      const fixtureUnique=uniqueIndexes.some(x=>x.tablename==='fixtures' && /\((?:sport_id,\s*)?provider,\s*provider_event_id\)/i.test(x.indexdef)) ||
+        uniqueConstraints.some(x=>x.table_name==='fixtures' && /\((?:sport_id,\s*)?provider,\s*provider_event_id\)/i.test(x.definition));
       return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,
         unique_constraints:uniqueConstraints,unique_indexes:uniqueIndexes,primary_keys:primaryKeys,
         fixture_provider_event_unique:fixtureUnique,
