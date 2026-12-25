@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 
 const APPROVED_LEAGUE_IDS = ['24','28','30','53','54','55','56','58','62','64','65','86','106','68107','68108','43642'];
+const TARGET_LEAGUE_NAMES = ['Premier League','Coupe de France','Coppa Italia','Championship','League One','League Two','National League','FA Cup','National League Cup','Indian Super League','Liga MX','Irish Cup','Welsh Cup','Liga de Expansión MX','USL Championship','FIFA Intercontinental Cup'];
 const TABLES = ['sports','competitions','teams','fixtures','fixture_period_scores','ingestion_runs','provider_sync_state'];
 const normId = value => String(value ?? '');
 
@@ -16,6 +17,48 @@ export default async function handler(req, res) {
   if(!connection) return res.status(503).json({ok:false,error:'Database connection is not configured.'});
   try {
     const sql=neon(connection);
+    if(body.mode==='mapping') {
+      const [sports,candidates,providerRows,syncState]=await Promise.all([
+        sql`SELECT id,code,name FROM public.sports ORDER BY code`,
+        sql`SELECT id,sport_id,provider,provider_competition_id,name,country,season,is_active
+            FROM public.competitions
+            WHERE provider='api-football' AND name = ANY(${TARGET_LEAGUE_NAMES})
+            ORDER BY country,name,season
+            LIMIT 250`,
+        sql`SELECT 'competitions' AS entity,provider,count(*)::int AS rows FROM public.competitions GROUP BY provider
+            UNION ALL SELECT 'teams',provider,count(*)::int FROM public.teams GROUP BY provider
+            UNION ALL SELECT 'fixtures',provider,count(*)::int FROM public.fixtures GROUP BY provider
+            ORDER BY entity,provider`,
+        sql`SELECT s.code AS sport,p.provider,p.resource,p.cursor_value,p.status,
+                   p.last_success_at,p.last_attempt_at,p.metadata
+            FROM public.provider_sync_state p LEFT JOIN public.sports s ON s.id=p.sport_id
+            ORDER BY s.code,p.provider,p.resource`
+      ]);
+      return res.status(200).json({
+        ok:true,read_only:true,database_writes:0,provider_requests:0,
+        target_sportapi_leagues:[
+          {id:'24',name:'Premier League',country:'England'},
+          {id:'28',name:'Coupe de France',country:'France'},
+          {id:'30',name:'Coppa Italia',country:'Italy'},
+          {id:'53',name:'Championship',country:'England'},
+          {id:'54',name:'League One',country:'England'},
+          {id:'55',name:'League Two',country:'England'},
+          {id:'56',name:'National League',country:'England'},
+          {id:'58',name:'FA Cup',country:'England'},
+          {id:'62',name:'National League Cup',country:'England'},
+          {id:'64',name:'Indian Super League',country:'India'},
+          {id:'65',name:'Liga MX',country:'Mexico'},
+          {id:'86',name:'Irish Cup',country:'Northern Ireland'},
+          {id:'106',name:'Welsh Cup',country:'Wales'},
+          {id:'68107',name:'Liga de Expansión MX',country:'Mexico'},
+          {id:'68108',name:'USL Championship',country:'USA'},
+          {id:'43642',name:'FIFA Intercontinental Cup',country:'World'}
+        ],
+        sports,api_football_competition_candidates:candidates,
+        existing_provider_rows:providerRows,provider_sync_state:syncState,
+        safety_note:'Read-only mapping preflight. No SportAPI requests and no database writes.'
+      });
+    }
     if(body.mode==='unique') {
       const UNIQUE_TABLES=['competitions','teams','fixtures','provider_sync_state'];
       const [uniqueConstraints,uniqueIndexes,primaryKeys]=await Promise.all([
