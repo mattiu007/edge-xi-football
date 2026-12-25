@@ -92,7 +92,7 @@ export default async function handler(req, res) {
           const ranges=[];
           for(const day of dayList){
             const last=ranges[ranges.length-1];
-            if(last && dayCount(last.start,day)===1) last.end=day;
+            if(last && dayCount(last.start,day)===2) last.end=day;
             else ranges.push({start:day,end:day});
           }
           return res.status(200).json({
