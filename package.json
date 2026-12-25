@@ -1,0 +1,9 @@
+{
+  "name": "edge-xi-football",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {"dev": "vercel dev", "build": "node -e \"console.log('Vercel functions project')\""},
+  "dependencies": {"@neondatabase/serverless": "^1.0.2"},
+  "engines": {"node": ">=20"}
+}
