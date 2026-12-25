@@ -1,0 +1,80 @@
+import { neon } from '@neondatabase/serverless';
+
+const APPROVED_LEAGUE_IDS = ['24','28','30','53','54','55','56','58','62','64','65','86','106','68107','68108','43642'];
+const TABLES = ['sports','competitions','teams','fixtures','fixture_period_scores','ingestion_runs','provider_sync_state'];
+const normId = value => String(value ?? '');
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', 'application/json');
+  if (req.method !== 'POST') return res.status(405).json({ok:false,error:'POST required'});
+  let body=req.body||{};
+  if(typeof body==='string'){try{body=JSON.parse(body)}catch{body={}}}
+  if(!process.env.EDGE_XI_INGEST_TOKEN || body.token!==process.env.EDGE_XI_INGEST_TOKEN)
+    return res.status(401).json({ok:false,error:'Unauthorized. Check the Preview ingest token.'});
+  const connection=process.env.POSTGRES_URL||process.env.DATABASE_URL||process.env.NEON_DATABASE_URL;
+  const key=process.env.SPORTAPI_KEY;
+  if(!connection) return res.status(503).json({ok:false,error:'Database connection is not configured.'});
+  if(!key) return res.status(503).json({ok:false,error:'SportAPI key is not configured.'});
+  try {
+    const sql=neon(connection);
+    const [columns,constraints,indexes,providerCounts,syncState,providerResponse]=await Promise.all([
+      sql`SELECT table_name,column_name,data_type,udt_name,is_nullable,column_default
+          FROM information_schema.columns
+          WHERE table_schema='public' AND table_name = ANY(${TABLES})
+          ORDER BY table_name,ordinal_position`,
+      sql`SELECT c.relname AS table_name, con.conname AS constraint_name,
+                 con.contype AS constraint_type, pg_get_constraintdef(con.oid) AS definition
+          FROM pg_constraint con JOIN pg_class c ON c.oid=con.conrelid
+          JOIN pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND c.relname = ANY(${TABLES})
+          ORDER BY c.relname,con.contype,con.conname`,
+      sql`SELECT tablename,indexname,indexdef FROM pg_indexes
+          WHERE schemaname='public' AND tablename = ANY(${TABLES})
+          ORDER BY tablename,indexname`,
+      sql`SELECT 'competitions' AS entity,provider,count(*)::int AS rows
+          FROM public.competitions GROUP BY provider
+          UNION ALL SELECT 'teams',provider,count(*)::int FROM public.teams GROUP BY provider
+          UNION ALL SELECT 'fixtures',provider,count(*)::int FROM public.fixtures GROUP BY provider
+          ORDER BY entity,provider`,
+      sql`SELECT s.code AS sport,p.provider,p.resource,p.cursor_value,p.status,
+                 p.last_success_at,p.last_attempt_at,p.metadata
+          FROM public.provider_sync_state p LEFT JOIN public.sports s ON s.id=p.sport_id
+          ORDER BY s.code,p.provider,p.resource`,
+      fetch('https://sportapi.ai/api/leagues',{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(20000)})
+    ]);
+    const raw=await providerResponse.text();
+    let payload;try{payload=JSON.parse(raw)}catch{return res.status(502).json({ok:false,error:'SportAPI returned non-JSON response.',http_status:providerResponse.status})}
+    if(!providerResponse.ok||payload.success===false||!Array.isArray(payload.data))
+      return res.status(502).json({ok:false,error:'SportAPI catalogue request failed.',http_status:providerResponse.status});
+    const leagues=payload.data.flatMap(group=>(Array.isArray(group.leagues)?group.leagues:[]).map(l=>({
+      id:normId(l.id),name:l.name||'',country:l.country||group.country||'',
+      geo:l.geo||group.geo||null,domestic:l.domestic??null,
+      has_fixtures:l.has_fixtures??null,has_standings:l.has_standings??null,
+      fixtures_count:Number(l.fixtures_count||0),teams_count:Number(l.teams_count||0)
+    })));
+    const approved=APPROVED_LEAGUE_IDS.map(id=>{
+      const matches=leagues.filter(l=>l.id===id);
+      return {provider_league_id:id,state:matches.length===1?'found':matches.length===0?'missing':'duplicate_catalogue_id',league:matches[0]||null,match_count:matches.length};
+    });
+    return res.status(200).json({
+      ok:true,read_only:true,database_writes:0,provider_requests:1,
+      approved_provider_league_ids:APPROVED_LEAGUE_IDS.length,
+      provider_catalogue_count:leagues.length,
+      provider_rate_limits:{
+        daily_limit:providerResponse.headers.get('x-ratelimit-limit'),
+        daily_remaining:providerResponse.headers.get('x-ratelimit-remaining'),
+        monthly_limit:providerResponse.headers.get('x-ratelimit-month-limit'),
+        monthly_remaining:providerResponse.headers.get('x-ratelimit-month-remaining')
+      },
+      provider_validation:approved,
+      schema:{columns,constraints,indexes},
+      existing_provider_rows:providerCounts,
+      provider_sync_state:syncState,
+      safety_note:'Read-only audit only. One SportAPI catalogue request. No fixture, team, competition, sync-state, or schema writes.'
+    });
+  } catch(error) {
+    console.error('Edge XI historical import design audit failed',error);
+    return res.status(500).json({ok:false,error:'Could not complete the read-only import design audit.'});
+  }
+}
