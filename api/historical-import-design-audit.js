@@ -86,7 +86,7 @@ export default async function handler(req, res) {
           }
           return res.status(200).json({
             ok:true,read_only:true,database_writes:0,provider_requests:0,
-            approved_sportapi_leagues:APPROVED.length,
+            approved_sportapi_leagues:16,
             api_football_season_rows:seasonRows.length,
             rows_with_date_windows:usable.length,
             rows_needing_date_review:needsReview.length,
