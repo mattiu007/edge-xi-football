@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 const P='sportapi',R='historical_fixtures',PLAN='football-approved-15-leagues-2022-2024-v1',CONFIRM='START EDGE XI HISTORICAL IMPORT';
-const EX=new Set(['86']),DAILY_CAP=700,MONTH_CAP=5000,DAILY_RESERVE=200,MONTH_RESERVE=1000,BATCH=10;
+const EX=new Set(['86']),DAILY_CAP=700,MONTH_CAP=5000,DAILY_RESERVE=200,MONTH_RESERVE=1000,BATCH=5;
 const L=[
 ['24','Premier League','England'],['28','Coupe de France','France'],['30','Coppa Italia','Italy'],
 ['53','Championship','England'],['54','League One','England'],['55','League Two','England'],
@@ -40,7 +40,7 @@ async function saveDate(sql,sport,date,fs,p){
  if(!v.length)return {seen:0,inserted:0,updated:0};
  const cs=[...new Map(v.map(x=>[x.l[0]+'|'+x.s,{league_id:x.l[0],name:x.l[1],country:x.l[2],season:x.s,raw_data:{source:'sportapi'}}])).values()];
  const tm=new Map();for(const x of v)for(const [tid,t,nm] of [[x.hi,x.f.home_team,x.hn],[x.ai,x.f.away_team,x.an]])tm.set(tid,{team_id:tid,name:nm,country:x.l[2],abbreviation:t?.abbreviation||null,logo_url:t?.logo||null,raw_data:t||{name:nm}});
- const fx=v.map(x=>({event_id:id(x.f.id),league_id:x.l[0],season:x.s,home_id:x.hi,away_id:x.ai,scheduled_at:x.scheduled_at,status:String(x.f.status||'finished'),
+ const fx=v.map(x=>({event_id:id(x.f.id),league_id:x.l[0],season:x.s,home_id:x.hi,away_id:x.ai,scheduled_at:x.scheduled_at,status:String(x.f.status||(x.f.home_score!=null&&x.f.away_score!=null?'finished':'scheduled')),
  hs:num(x.f.home_score),away_score:num(x.f.away_score),venue:typeof x.f.venue==='string'?x.f.venue:x.f.venue?.name||null,
  neutral:typeof x.f.neutral_site==='boolean'?x.f.neutral_site:null,raw_data:x.f}));
  const out=await sql`
@@ -109,7 +109,7 @@ export default async function handler(req,res){
  if(monthN>=MONTH_CAP||remM!==null&&remM<=MONTH_RESERVE){status='paused_budget';reason='monthly_budget';break;}
  const d=p.days[i];requests++;dayN++;monthN++;
  await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('day',${today()},'month',${month()},'day_requests',${dayN},'month_requests',${monthN}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
- const resp=await fetch('https://sportapi.ai/api/fixtures/date/'+d,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
+ const resp=await fetch('https://sportapi.ai/api/fixtures/date/'+d,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(8000)});
  remD=num(resp.headers.get('x-ratelimit-remaining'));remM=num(resp.headers.get('x-ratelimit-month-remaining'));
  await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('rate_day',${today()},'rate_month',${month()},'daily_remaining',${remD},'monthly_remaining',${remM}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
  if(!resp.ok){status=resp.status===429?'paused_budget':'paused_error';reason='provider_http_'+resp.status;break;}
