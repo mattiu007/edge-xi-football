@@ -20,6 +20,7 @@ const APPROVED_LEAGUES = [
   {id:'68108',name:'USL Championship',country:'USA'},
   {id:'43642',name:'FIFA Intercontinental Cup',country:'World'}
 ];
+const HISTORICAL_EXCLUDED_LEAGUE_IDS = ['86'];
 const TABLES = ['sports','competitions','teams','fixtures','fixture_period_scores','ingestion_runs','provider_sync_state'];
 const normId = value => String(value ?? '');
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -101,14 +102,17 @@ export default async function handler(req, res) {
           });
           const approvedLeagueCoverage=APPROVED_LEAGUES.map(league=>{
             const matches=seasonRows.filter(r=>r.name===league.name&&r.country===league.country);
+            const intentionallyExcluded=HISTORICAL_EXCLUDED_LEAGUE_IDS.includes(league.id);
             return {
               sportapi_league_id:league.id,name:league.name,country:league.country,
               api_football_season_rows:matches.length,
               seasons:matches.map(r=>r.season).sort(),
-              state:matches.length?'historical_window_found':'no_historical_window'
+              state:matches.length?'historical_window_found':intentionallyExcluded?'excluded_from_historical_import':'no_historical_window',
+              future_fixture_collection:!matches.length&&intentionallyExcluded?'eligible':'unchanged'
             };
           });
-          const leaguesMissingHistoricalCoverage=approvedLeagueCoverage.filter(x=>x.api_football_season_rows===0);
+          const leaguesMissingHistoricalCoverage=approvedLeagueCoverage.filter(x=>x.api_football_season_rows===0&&!HISTORICAL_EXCLUDED_LEAGUE_IDS.includes(x.sportapi_league_id));
+          const leaguesExcludedFromHistoricalImport=approvedLeagueCoverage.filter(x=>HISTORICAL_EXCLUDED_LEAGUE_IDS.includes(x.sportapi_league_id));
           const usable=seasonRows.filter(r=>r.candidate_start&&r.candidate_end);
           const needsReview=seasonRows.filter(r=>!r.candidate_start||!r.candidate_end);
           const uniqueDays=new Set();
@@ -128,6 +132,7 @@ export default async function handler(req, res) {
             approved_sportapi_leagues:APPROVED_LEAGUES.length,
             approved_league_historical_coverage:approvedLeagueCoverage,
             leagues_missing_historical_coverage:leaguesMissingHistoricalCoverage,
+            leagues_excluded_from_historical_import:leaguesExcludedFromHistoricalImport,
             historical_import_ready:leaguesMissingHistoricalCoverage.length===0 && needsReview.length===0,
             api_football_season_rows:seasonRows.length,
             rows_with_date_windows:usable.length,
