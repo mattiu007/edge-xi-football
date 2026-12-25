@@ -1,0 +1,135 @@
+import { neon } from '@neondatabase/serverless';
+const P='sportapi',R='historical_fixtures',PLAN='football-approved-15-leagues-2022-2024-v1',CONFIRM='START EDGE XI HISTORICAL IMPORT';
+const EX=new Set(['86']),DAILY_CAP=700,MONTH_CAP=5000,DAILY_RESERVE=200,MONTH_RESERVE=1000,BATCH=10;
+const L=[
+['24','Premier League','England'],['28','Coupe de France','France'],['30','Coppa Italia','Italy'],
+['53','Championship','England'],['54','League One','England'],['55','League Two','England'],
+['56','National League','England'],['58','FA Cup','England'],['62','National League Cup','England'],
+['64','Indian Super League','India'],['65','Liga MX','Mexico'],['86','Irish Cup','Northern Ireland'],
+['106','Welsh Cup','Wales'],['68107','Liga de Expansión MX','Mexico'],['68108','USL Championship','USA'],
+['43642','FIFA Intercontinental Cup','World']];
+const today=()=>new Date().toISOString().slice(0,10),month=()=>today().slice(0,7),num=x=>x==null||x===''||!Number.isFinite(Number(x))?null:Number(x),id=x=>String(x??'');
+function windowOf(raw,s){
+ if(typeof raw==='string'){try{raw=JSON.parse(raw)}catch{raw={}}}
+ const a=[],walk=n=>{if(!n||typeof n!=='object')return;if(Array.isArray(n)){n.forEach(walk);return}
+ const y=n.year??n.season;if(String(y??'')===String(s)&&/^\d{4}-\d\d-\d\d$/.test(n.start||'')&&/^\d{4}-\d\d-\d\d$/.test(n.end||'')&&n.start<=n.end)a.push([n.start,n.end]);Object.values(n).forEach(walk)};
+ walk(raw);const u=[...new Map(a.map(x=>[x.join('|'),x])).values()];return u.length===1?u[0]:null;
+}
+async function plan(sql){
+ const rows=await sql`SELECT name,country,season,raw_data FROM public.competitions
+ WHERE sport_id=(SELECT id FROM public.sports WHERE code='football' LIMIT 1) AND provider='api-football'
+ AND (name,country) IN (('Premier League','England'),('Coupe de France','France'),('Coppa Italia','Italy'),
+ ('Championship','England'),('League One','England'),('League Two','England'),('National League','England'),
+ ('FA Cup','England'),('National League Cup','England'),('Indian Super League','India'),('Liga MX','Mexico'),
+ ('Irish Cup','Northern Ireland'),('Welsh Cup','Wales'),('Liga de Expansión MX','Mexico'),
+ ('USL Championship','USA'),('FIFA Intercontinental Cup','World'))`;
+ const w=rows.map(r=>{const x=windowOf(r.raw_data,r.season);return {...r,season:String(r.season),start:x?.[0],end:x?.[1]}});
+ const missing=L.filter(([i,n,c])=>!EX.has(i)&&!w.some(x=>x.name===n&&x.country===c));
+ const bad=w.filter(x=>!x.start||!x.end),usable=w.filter(x=>x.start&&x.end&&!EX.has(L.find(l=>l[1]===x.name&&l[2]===x.country)?.[0]));
+ const days=new Set();for(const x of usable)for(let t=Date.parse(x.start+'T00:00Z');t<=Date.parse(x.end+'T00:00Z');t+=86400000)days.add(new Date(t).toISOString().slice(0,10));
+ return {ready:!missing.length&&!bad.length&&usable.length>0,missing:missing.map(x=>({id:x[0],name:x[1],country:x[2]})),bad:bad.length,windows:usable,days:[...days].sort()};
+}
+const name=x=>typeof x==='string'?x.trim():String(x?.name||x?.short_name||'').trim();
+async function saveDate(sql,sport,date,fs,p){
+ const v=[];
+ for(const f of fs){const lid=id(f.league_id??f.league?.id),l=L.find(x=>x[0]===lid);if(!l||EX.has(lid)||f.id==null)continue;
+ const s=p.windows.find(x=>x.name===l[1]&&x.country===l[2]&&date>=x.start&&date<=x.end);if(!s)continue;
+ const hi=id(f.home_id??f.home_team?.id),ai=id(f.away_id??f.away_team?.id),hn=name(f.home_team),an=name(f.away_team);if(!hi||!ai||!hn||!an)continue;
+ const k=f.kickoff_utc||f.datetime||f.date||date;v.push({f,l,s:s.season,hi,ai,hn,an,at:String(k).length===10?String(k)+'T00:00:00Z':String(k)});
+ }
+ if(!v.length)return {seen:0,inserted:0,updated:0};
+ const cs=[...new Map(v.map(x=>[x.l[0]+'|'+x.s,{league_id:x.l[0],name:x.l[1],country:x.l[2],season:x.s,raw_data:{source:'sportapi'}}])).values()];
+ const tm=new Map();for(const x of v)for(const [tid,t,nm] of [[x.hi,x.f.home_team,x.hn],[x.ai,x.f.away_team,x.an]])tm.set(tid,{team_id:tid,name:nm,country:x.l[2],abbreviation:t?.abbreviation||null,logo_url:t?.logo||null,raw_data:t||{name:nm}});
+ const fx=v.map(x=>({event_id:id(x.f.id),league_id:x.l[0],season:x.s,home_id:x.hi,away_id:x.ai,at:x.at,status:String(x.f.status||'finished'),
+ hs:num(x.f.home_score),as:num(x.f.away_score),venue:typeof x.f.venue==='string'?x.f.venue:x.f.venue?.name||null,
+ neutral:typeof x.f.neutral_site==='boolean'?x.f.neutral_site:null,raw_data:x.f}));
+ const out=await sql`
+ WITH ci AS(SELECT * FROM jsonb_to_recordset(${JSON.stringify(cs)}::jsonb) AS x(league_id text,name text,country text,season text,raw_data jsonb)),
+ cu AS(INSERT INTO public.competitions(sport_id,provider,provider_competition_id,name,country,season,is_active,raw_data)
+ SELECT ${sport},'sportapi',league_id,name,country,season,true,raw_data FROM ci
+ ON CONFLICT(provider,provider_competition_id,season) DO UPDATE SET name=EXCLUDED.name,country=EXCLUDED.country,is_active=true,raw_data=EXCLUDED.raw_data,updated_at=now()
+ RETURNING id,provider_competition_id,season),
+ ti AS(SELECT * FROM jsonb_to_recordset(${JSON.stringify([...tm.values()])}::jsonb) AS x(team_id text,name text,country text,abbreviation text,logo_url text,raw_data jsonb)),
+ tu AS(INSERT INTO public.teams(sport_id,provider,provider_team_id,name,country,abbreviation,logo_url,raw_data)
+ SELECT ${sport},'sportapi',team_id,name,country,abbreviation,logo_url,raw_data FROM ti
+ ON CONFLICT(sport_id,provider,provider_team_id) DO UPDATE SET name=EXCLUDED.name,country=EXCLUDED.country,abbreviation=EXCLUDED.abbreviation,logo_url=EXCLUDED.logo_url,raw_data=EXCLUDED.raw_data,updated_at=now()
+ RETURNING id,provider_team_id),
+ fi AS(SELECT * FROM jsonb_to_recordset(${JSON.stringify(fx)}::jsonb) AS x(event_id text,league_id text,season text,home_id text,away_id text,at text,status text,hs integer,as integer,venue text,neutral boolean,raw_data jsonb)),
+ fu AS(INSERT INTO public.fixtures(sport_id,competition_id,provider,provider_event_id,season,home_team_id,away_team_id,scheduled_at,status,home_score,away_score,venue,neutral_site,raw_data)
+ SELECT ${sport},c.id,'sportapi',f.event_id,f.season,h.id,a.id,f.at::timestamptz,f.status,f.hs,f.as,f.venue,f.neutral,f.raw_data
+ FROM fi f JOIN cu c ON c.provider_competition_id=f.league_id AND c.season=f.season
+ JOIN tu h ON h.provider_team_id=f.home_id JOIN tu a ON a.provider_team_id=f.away_id
+ ON CONFLICT(sport_id,provider,provider_event_id) DO UPDATE SET competition_id=EXCLUDED.competition_id,season=EXCLUDED.season,
+ home_team_id=EXCLUDED.home_team_id,away_team_id=EXCLUDED.away_team_id,scheduled_at=EXCLUDED.scheduled_at,status=EXCLUDED.status,
+ home_score=EXCLUDED.home_score,away_score=EXCLUDED.away_score,venue=EXCLUDED.venue,neutral_site=EXCLUDED.neutral_site,raw_data=EXCLUDED.raw_data,updated_at=now()
+ RETURNING (xmax=0) inserted)
+ SELECT count(*)::int total,count(*) FILTER(WHERE inserted)::int inserted,count(*) FILTER(WHERE NOT inserted)::int updated FROM fu`;
+ return {seen:v.length,inserted:Number(out[0]?.inserted||0),updated:Number(out[0]?.updated||0)};
+}
+export default async function handler(req,res){
+ res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json');
+ if(req.method!=='POST')return res.status(405).json({ok:false,error:'POST required'});
+ let b=req.body||{};if(typeof b==='string'){try{b=JSON.parse(b)}catch{b={}}}
+ if(!process.env.EDGE_XI_INGEST_TOKEN||b.token!==process.env.EDGE_XI_INGEST_TOKEN)return res.status(401).json({ok:false,error:'Unauthorized'});
+ const db=process.env.POSTGRES_URL||process.env.DATABASE_URL||process.env.NEON_DATABASE_URL;if(!db)return res.status(503).json({ok:false,error:'Database unavailable'});
+ const sql=neon(db);let sport=null,locked=false,run=null,requests=0;
+ try{
+ const p=await plan(sql);
+ if(b.mode==='plan')return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,ready:p.ready,missing:p.missing,rows_needing_review:p.bad,season_windows:p.windows.length,unique_dates:p.days.length,first:p.days[0],last:p.days.at(-1),batch_size:BATCH,daily_cap:DAILY_CAP,monthly_cap:MONTH_CAP,daily_reserve:DAILY_RESERVE,monthly_reserve:MONTH_RESERVE});
+ if(b.mode==='status'){
+ const [s,c,r]=await Promise.all([
+ sql`SELECT cursor_value,status,last_success_at,last_attempt_at,metadata FROM public.provider_sync_state WHERE sport_id=(SELECT id FROM public.sports WHERE code='football' LIMIT 1) AND provider=${P} AND resource=${R}`,
+ sql`SELECT count(*)::int n FROM public.fixtures WHERE provider=${P} AND sport_id=(SELECT id FROM public.sports WHERE code='football' LIMIT 1)`,
+ sql`SELECT status,records_seen,records_inserted,records_updated,window_start,window_end,started_at,finished_at,error_message FROM public.ingestion_runs WHERE provider=${P} AND entity_type='fixtures' AND sport_id=(SELECT id FROM public.sports WHERE code='football' LIMIT 1) ORDER BY started_at DESC LIMIT 5`]);
+ return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,ready:p.ready,total_dates:p.days.length,state:s[0]||null,fixtures:c[0]?.n||0,recent_runs:r});
+ }
+ if(b.mode!=='run'||b.confirm!==CONFIRM)return res.status(400).json({ok:false,error:'Run requires the exact explicit confirmation phrase.'});
+ if(!p.ready)return res.status(409).json({ok:false,error:'Historical plan is not ready.'});
+ const key=process.env.SPORTAPI_KEY;if(!key)return res.status(503).json({ok:false,error:'SportAPI key unavailable'});
+ const sr=await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;if(!sr.length)return res.status(409).json({ok:false,error:'Football sport missing'});sport=sr[0].id;
+ const leaseId=Date.now()+'-'+Math.random().toString(36).slice(2);
+ const lock=await sql`INSERT INTO public.provider_sync_state(sport_id,provider,resource,cursor_value,status,metadata,last_attempt_at)
+ VALUES(${sport},${P},${R},NULL,'running',jsonb_build_object('lease_id',${leaseId},'lease_until',(now()+interval '5 minutes')::text,'plan_id',${PLAN}),now())
+ ON CONFLICT(sport_id,provider,resource) DO UPDATE SET status='running',last_attempt_at=now(),
+ metadata=COALESCE(public.provider_sync_state.metadata,'{}'::jsonb)||jsonb_build_object('lease_id',${leaseId},'lease_until',(now()+interval '5 minutes')::text)
+ WHERE public.provider_sync_state.metadata->>'lease_until' IS NULL OR (public.provider_sync_state.metadata->>'lease_until')::timestamptz<now()
+ RETURNING cursor_value,metadata`;
+ if(!lock.length)return res.status(409).json({ok:false,error:'Another import batch is running'});locked=true;
+ const meta=lock[0].metadata||{};if(meta.plan_id&&meta.plan_id!==PLAN)throw Error('Saved cursor uses a different plan version; manual review required');
+ let cur=lock[0].cursor_value;if(cur==='COMPLETE'){await sql`UPDATE public.provider_sync_state SET status='success',metadata=metadata-'lease_id'-'lease_until' WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;locked=false;return res.status(200).json({ok:true,complete:true});}
+ let i=cur?p.days.indexOf(cur):0;if(i<0)throw Error('Saved cursor is not in the current plan');
+ const end=Math.min(p.days.length,i+BATCH),start=i;
+ const rr=await sql`INSERT INTO public.ingestion_runs(sport_id,provider,entity_type,window_start,window_end,status,records_seen,records_inserted,records_updated,started_at)
+ VALUES(${sport},${P},'fixtures',${p.days[start]},${p.days[end-1]},'running',0,0,0,now()) RETURNING id`;run=rr[0].id;
+ let dayN=meta.day===today()?Number(meta.day_requests||0):0,monthN=meta.month===month()?Number(meta.month_requests||0):0;
+ let remD=meta.rate_day===today()?num(meta.daily_remaining):null,remM=meta.rate_month===month()?num(meta.monthly_remaining):null;
+ let seen=0,ins=0,upd=0,status='partial',reason='batch_complete';
+ for(;i<end;i++){
+ if(dayN>=DAILY_CAP||remD!==null&&remD<=DAILY_RESERVE){status='paused_budget';reason='daily_budget';break;}
+ if(monthN>=MONTH_CAP||remM!==null&&remM<=MONTH_RESERVE){status='paused_budget';reason='monthly_budget';break;}
+ const d=p.days[i],resp=await fetch('https://sportapi.ai/api/fixtures/date/'+d,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
+ requests++;dayN++;monthN++;remD=num(resp.headers.get('x-ratelimit-remaining'));remM=num(resp.headers.get('x-ratelimit-month-remaining'));
+ await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('day',${today()},'month',${month()},'day_requests',${dayN},'month_requests',${monthN},'rate_day',${today()},'rate_month',${month()},'daily_remaining',${remD},'monthly_remaining',${remM}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
+ if(!resp.ok){status=resp.status===429?'paused_budget':'paused_error';reason='provider_http_'+resp.status;break;}
+ const data=await resp.json(),arr=Array.isArray(data?.data)?data.data:Array.isArray(data?.data?.fixtures)?data.data.fixtures:Array.isArray(data?.fixtures)?data.fixtures:null;
+ if(data?.success===false||!arr){status='paused_error';reason='invalid_provider_payload';break;}
+ const n=await saveDate(sql,sport,d,arr,p);seen+=n.seen;ins+=n.inserted;upd+=n.updated;
+ const next=i+1<p.days.length?p.days[i+1]:'COMPLETE';
+ await sql`UPDATE public.provider_sync_state SET cursor_value=${next},status='running',last_success_at=now(),metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('plan_id',${PLAN},'last_date',${d},'next_date',${next}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
+ await sql`UPDATE public.ingestion_runs SET records_seen=records_seen+${n.seen},records_inserted=records_inserted+${n.inserted},records_updated=records_updated+${n.updated} WHERE id=${run}`;
+ if(remD===null||remM===null){status='paused_budget';reason='rate_headers_missing';i++;break;}
+ if(remD<=DAILY_RESERVE||remM<=MONTH_RESERVE){status='paused_budget';reason='provider_reserve_reached';i++;break;}
+ if(next==='COMPLETE'){status='success';reason='complete';i++;break;}
+ }
+ const st=await sql`SELECT cursor_value,metadata FROM public.provider_sync_state WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
+ const complete=st[0]?.cursor_value==='COMPLETE';if(complete){status='success';reason='complete';}
+ await sql`UPDATE public.ingestion_runs SET status=${status},finished_at=now(),error_message=${reason==='complete'||reason==='batch_complete'?null:reason} WHERE id=${run}`;
+ await sql`UPDATE public.provider_sync_state SET status=${complete?'success':status},metadata=COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until' WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
+ locked=false;
+ return res.status(200).json({ok:true,complete,status,reason,requests,seen,inserted:ins,updated:upd,next_date:complete?null:st[0]?.cursor_value,daily_remaining:st[0]?.metadata?.daily_remaining??null,monthly_remaining:st[0]?.metadata?.monthly_remaining??null});
+ }catch(e){
+ if(run)try{await sql`UPDATE public.ingestion_runs SET status='failed',finished_at=now(),error_message=${String(e.message||e).slice(0,800)} WHERE id=${run}`}catch{}
+ if(locked&&sport!==null)try{await sql`UPDATE public.provider_sync_state SET status='failed',metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||jsonb_build_object('last_error',${String(e.message||e).slice(0,800)}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`}catch{}
+ console.error('Edge XI historical import error',e);return res.status(500).json({ok:false,error:String(e.message||'Import failed').slice(0,800),requests});
+ }
+}
