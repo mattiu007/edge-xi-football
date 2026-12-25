@@ -40,7 +40,7 @@ export default async function handler(req, res) {
 
   try {
     const [catalogue, providerResponse] = await Promise.all([
-      neon(connection)\`
+      neon(connection)`
         SELECT c.id, c.name, c.country, c.season, c.provider, s.code AS sport
         FROM public.competitions c
         LEFT JOIN public.sports s ON s.id = c.sport_id
@@ -48,7 +48,7 @@ export default async function handler(req, res) {
           AND c.season IN ('2022', '2023', '2024')
           AND s.code = 'football'
         ORDER BY c.country, c.name, c.season
-      \`,
+      `,
       fetch('https://sportapi.ai/api/leagues', {
         headers: { 'X-Api-Key': key, Accept: 'application/json' },
         signal: AbortSignal.timeout(20000)
