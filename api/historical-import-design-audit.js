@@ -2,6 +2,24 @@ import { neon } from '@neondatabase/serverless';
 
 const APPROVED_LEAGUE_IDS = ['24','28','30','53','54','55','56','58','62','64','65','86','106','68107','68108','43642'];
 const TARGET_LEAGUE_NAMES = ['Premier League','Coupe de France','Coppa Italia','Championship','League One','League Two','National League','FA Cup','National League Cup','Indian Super League','Liga MX','Irish Cup','Welsh Cup','Liga de Expansión MX','USL Championship','FIFA Intercontinental Cup'];
+const APPROVED_LEAGUES = [
+  {id:'24',name:'Premier League',country:'England'},
+  {id:'28',name:'Coupe de France',country:'France'},
+  {id:'30',name:'Coppa Italia',country:'Italy'},
+  {id:'53',name:'Championship',country:'England'},
+  {id:'54',name:'League One',country:'England'},
+  {id:'55',name:'League Two',country:'England'},
+  {id:'56',name:'National League',country:'England'},
+  {id:'58',name:'FA Cup',country:'England'},
+  {id:'62',name:'National League Cup',country:'England'},
+  {id:'64',name:'Indian Super League',country:'India'},
+  {id:'65',name:'Liga MX',country:'Mexico'},
+  {id:'86',name:'Irish Cup',country:'Northern Ireland'},
+  {id:'106',name:'Welsh Cup',country:'Wales'},
+  {id:'68107',name:'Liga de Expansión MX',country:'Mexico'},
+  {id:'68108',name:'USL Championship',country:'USA'},
+  {id:'43642',name:'FIFA Intercontinental Cup',country:'World'}
+];
 const TABLES = ['sports','competitions','teams','fixtures','fixture_period_scores','ingestion_runs','provider_sync_state'];
 const normId = value => String(value ?? '');
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -81,6 +99,16 @@ export default async function handler(req, res) {
               candidate_end:window?.end||null
             };
           });
+          const approvedLeagueCoverage=APPROVED_LEAGUES.map(league=>{
+            const matches=seasonRows.filter(r=>r.name===league.name&&r.country===league.country);
+            return {
+              sportapi_league_id:league.id,name:league.name,country:league.country,
+              api_football_season_rows:matches.length,
+              seasons:matches.map(r=>r.season).sort(),
+              state:matches.length?'historical_window_found':'no_historical_window'
+            };
+          });
+          const leaguesMissingHistoricalCoverage=approvedLeagueCoverage.filter(x=>x.api_football_season_rows===0);
           const usable=seasonRows.filter(r=>r.candidate_start&&r.candidate_end);
           const needsReview=seasonRows.filter(r=>!r.candidate_start||!r.candidate_end);
           const uniqueDays=new Set();
@@ -97,7 +125,10 @@ export default async function handler(req, res) {
           }
           return res.status(200).json({
             ok:true,read_only:true,database_writes:0,provider_requests:0,
-            approved_sportapi_leagues:16,
+            approved_sportapi_leagues:APPROVED_LEAGUES.length,
+            approved_league_historical_coverage:approvedLeagueCoverage,
+            leagues_missing_historical_coverage:leaguesMissingHistoricalCoverage,
+            historical_import_ready:leaguesMissingHistoricalCoverage.length===0 && needsReview.length===0,
             api_football_season_rows:seasonRows.length,
             rows_with_date_windows:usable.length,
             rows_needing_date_review:needsReview.length,
