@@ -5,14 +5,28 @@ const TARGET_LEAGUE_NAMES = ['Premier League','Coupe de France','Coppa Italia','
 const TABLES = ['sports','competitions','teams','fixtures','fixture_period_scores','ingestion_runs','provider_sync_state'];
 const normId = value => String(value ?? '');
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-function collectDates(value, out = []) {
-  if (!value || typeof value !== 'object') return out;
-  for (const [key, item] of Object.entries(value)) {
-    if (typeof item === 'string' && datePattern.test(item) &&
-        /(start|end|from|to|date)/i.test(key)) out.push({key, value:item});
-    else if (item && typeof item === 'object') collectDates(item, out);
+function findSeasonWindow(value, season) {
+  const matches = [];
+  const target = String(season);
+  function walk(node) {
+    if (!node || typeof node !== 'object') return;
+    if (!Array.isArray(node)) {
+      const year = node.year ?? node.season;
+      const start = node.start;
+      const end = node.end;
+      if (String(year ?? '') === target &&
+          typeof start === 'string' && datePattern.test(start) &&
+          typeof end === 'string' && datePattern.test(end) && start <= end) {
+        matches.push({start, end});
+      }
+      for (const child of Object.values(node)) walk(child);
+    } else {
+      for (const child of node) walk(child);
+    }
   }
-  return out;
+  walk(value);
+  const unique = [...new Map(matches.map(x => [x.start + '|' + x.end, x])).values()];
+  return unique.length === 1 ? unique[0] : null;
 }
 function utcDay(s) { return new Date(s + 'T00:00:00Z'); }
 function dayCount(a,b) { return Math.floor((utcDay(b)-utcDay(a))/86400000)+1; }
@@ -58,19 +72,16 @@ export default async function handler(req, res) {
           const seasonRows=rows.map(r=>{
             let raw=r.raw_data;
             if(typeof raw==='string'){try{raw=JSON.parse(raw)}catch{raw={}}}
-            const dates=collectDates(raw);
-            const years=dates.filter(x=>x.key.toLowerCase().includes('start')).map(x=>x.value);
-            const ends=dates.filter(x=>/(end|to)/i.test(x.key)).map(x=>x.value);
+            const window=findSeasonWindow(raw,r.season);
             return {
               api_football_competition_row_id:String(r.id),
               api_football_competition_id:String(r.provider_competition_id),
               name:r.name,country:r.country,season:String(r.season),
-              date_metadata:dates,
-              candidate_start:years.sort()[0]||null,
-              candidate_end:ends.sort().at(-1)||null
+              candidate_start:window?.start||null,
+              candidate_end:window?.end||null
             };
           });
-          const usable=seasonRows.filter(r=>r.candidate_start&&r.candidate_end&&r.candidate_start<=r.candidate_end);
+          const usable=seasonRows.filter(r=>r.candidate_start&&r.candidate_end);
           const needsReview=seasonRows.filter(r=>!r.candidate_start||!r.candidate_end);
           const uniqueDays=new Set();
           for(const r of usable){
