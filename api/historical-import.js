@@ -35,13 +35,13 @@ async function saveDate(sql,sport,date,fs,p){
  for(const f of fs){const lid=id(f.league_id??f.league?.id),l=L.find(x=>x[0]===lid);if(!l||EX.has(lid)||f.id==null)continue;
  const s=p.windows.find(x=>x.name===l[1]&&x.country===l[2]&&date>=x.start&&date<=x.end);if(!s)continue;
  const hi=id(f.home_id??f.home_team?.id),ai=id(f.away_id??f.away_team?.id),hn=name(f.home_team),an=name(f.away_team);if(!hi||!ai||!hn||!an)continue;
- const k=f.kickoff_utc||f.datetime||f.date||date;v.push({f,l,s:s.season,hi,ai,hn,an,at:String(k).length===10?String(k)+'T00:00:00Z':String(k)});
+ const k=f.kickoff_utc||f.datetime||f.date||date;v.push({f,l,s:s.season,hi,ai,hn,an,scheduled_at:String(k).length===10?String(k)+'T00:00:00Z':String(k)});
  }
  if(!v.length)return {seen:0,inserted:0,updated:0};
  const cs=[...new Map(v.map(x=>[x.l[0]+'|'+x.s,{league_id:x.l[0],name:x.l[1],country:x.l[2],season:x.s,raw_data:{source:'sportapi'}}])).values()];
  const tm=new Map();for(const x of v)for(const [tid,t,nm] of [[x.hi,x.f.home_team,x.hn],[x.ai,x.f.away_team,x.an]])tm.set(tid,{team_id:tid,name:nm,country:x.l[2],abbreviation:t?.abbreviation||null,logo_url:t?.logo||null,raw_data:t||{name:nm}});
- const fx=v.map(x=>({event_id:id(x.f.id),league_id:x.l[0],season:x.s,home_id:x.hi,away_id:x.ai,at:x.at,status:String(x.f.status||'finished'),
- hs:num(x.f.home_score),as:num(x.f.away_score),venue:typeof x.f.venue==='string'?x.f.venue:x.f.venue?.name||null,
+ const fx=v.map(x=>({event_id:id(x.f.id),league_id:x.l[0],season:x.s,home_id:x.hi,away_id:x.ai,scheduled_at:x.scheduled_at,status:String(x.f.status||'finished'),
+ hs:num(x.f.home_score),away_score:num(x.f.away_score),venue:typeof x.f.venue==='string'?x.f.venue:x.f.venue?.name||null,
  neutral:typeof x.f.neutral_site==='boolean'?x.f.neutral_site:null,raw_data:x.f}));
  const out=await sql`
  WITH ci AS(SELECT * FROM jsonb_to_recordset(${JSON.stringify(cs)}::jsonb) AS x(league_id text,name text,country text,season text,raw_data jsonb)),
@@ -54,9 +54,9 @@ async function saveDate(sql,sport,date,fs,p){
  SELECT ${sport},'sportapi',team_id,name,country,abbreviation,logo_url,raw_data FROM ti
  ON CONFLICT(sport_id,provider,provider_team_id) DO UPDATE SET name=EXCLUDED.name,country=EXCLUDED.country,abbreviation=EXCLUDED.abbreviation,logo_url=EXCLUDED.logo_url,raw_data=EXCLUDED.raw_data,updated_at=now()
  RETURNING id,provider_team_id),
- fi AS(SELECT * FROM jsonb_to_recordset(${JSON.stringify(fx)}::jsonb) AS x(event_id text,league_id text,season text,home_id text,away_id text,at text,status text,hs integer,as integer,venue text,neutral boolean,raw_data jsonb)),
+ fi AS(SELECT * FROM jsonb_to_recordset(${JSON.stringify(fx)}::jsonb) AS x(event_id text,league_id text,season text,home_id text,away_id text,scheduled_at text,status text,hs integer,away_score integer,venue text,neutral boolean,raw_data jsonb)),
  fu AS(INSERT INTO public.fixtures(sport_id,competition_id,provider,provider_event_id,season,home_team_id,away_team_id,scheduled_at,status,home_score,away_score,venue,neutral_site,raw_data)
- SELECT ${sport},c.id,'sportapi',f.event_id,f.season,h.id,a.id,f.at::timestamptz,f.status,f.hs,f.as,f.venue,f.neutral,f.raw_data
+ SELECT ${sport},c.id,'sportapi',f.event_id,f.season,h.id,a.id,f.scheduled_at::timestamptz,f.status,f.hs,f.away_score,f.venue,f.neutral,f.raw_data
  FROM fi f JOIN cu c ON c.provider_competition_id=f.league_id AND c.season=f.season
  JOIN tu h ON h.provider_team_id=f.home_id JOIN tu a ON a.provider_team_id=f.away_id
  ON CONFLICT(sport_id,provider,provider_event_id) DO UPDATE SET competition_id=EXCLUDED.competition_id,season=EXCLUDED.season,
@@ -107,9 +107,11 @@ export default async function handler(req,res){
  for(;i<end;i++){
  if(dayN>=DAILY_CAP||remD!==null&&remD<=DAILY_RESERVE){status='paused_budget';reason='daily_budget';break;}
  if(monthN>=MONTH_CAP||remM!==null&&remM<=MONTH_RESERVE){status='paused_budget';reason='monthly_budget';break;}
- const d=p.days[i],resp=await fetch('https://sportapi.ai/api/fixtures/date/'+d,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
- requests++;dayN++;monthN++;remD=num(resp.headers.get('x-ratelimit-remaining'));remM=num(resp.headers.get('x-ratelimit-month-remaining'));
- await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('day',${today()},'month',${month()},'day_requests',${dayN},'month_requests',${monthN},'rate_day',${today()},'rate_month',${month()},'daily_remaining',${remD},'monthly_remaining',${remM}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
+ const d=p.days[i];requests++;dayN++;monthN++;
+ await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('day',${today()},'month',${month()},'day_requests',${dayN},'month_requests',${monthN}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
+ const resp=await fetch('https://sportapi.ai/api/fixtures/date/'+d,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
+ remD=num(resp.headers.get('x-ratelimit-remaining'));remM=num(resp.headers.get('x-ratelimit-month-remaining'));
+ await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('rate_day',${today()},'rate_month',${month()},'daily_remaining',${remD},'monthly_remaining',${remM}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
  if(!resp.ok){status=resp.status===429?'paused_budget':'paused_error';reason='provider_http_'+resp.status;break;}
  const data=await resp.json(),arr=Array.isArray(data?.data)?data.data:Array.isArray(data?.data?.fixtures)?data.data.fixtures:Array.isArray(data?.fixtures)?data.fixtures:null;
  if(data?.success===false||!arr){status='paused_error';reason='invalid_provider_payload';break;}
