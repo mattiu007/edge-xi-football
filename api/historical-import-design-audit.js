@@ -22,9 +22,25 @@ export default async function handler(req, res) {
         sql`SELECT id,code,name FROM public.sports ORDER BY code`,
         sql`SELECT id,sport_id,provider,provider_competition_id,name,country,season,is_active
             FROM public.competitions
-            WHERE provider='api-football' AND name = ANY(${TARGET_LEAGUE_NAMES})
-            ORDER BY country,name,season
-            LIMIT 250`,
+            WHERE provider='api-football' AND (
+              (name='Premier League' AND country='England') OR
+              (name='Coupe de France' AND country='France') OR
+              (name='Coppa Italia' AND country='Italy') OR
+              (name='Championship' AND country='England') OR
+              (name='League One' AND country='England') OR
+              (name='League Two' AND country='England') OR
+              (name='National League' AND country='England') OR
+              (name='FA Cup' AND country='England') OR
+              (name='National League Cup' AND country='England') OR
+              (name='Indian Super League' AND country='India') OR
+              (name='Liga MX' AND country='Mexico') OR
+              (name='Irish Cup' AND country='Northern Ireland') OR
+              (name='Welsh Cup' AND country='Wales') OR
+              (name='Liga de Expansión MX' AND country='Mexico') OR
+              (name='USL Championship' AND country='USA') OR
+              (name='FIFA Intercontinental Cup' AND country='World')
+            )
+            ORDER BY country,name,season`,
         sql`SELECT 'competitions' AS entity,provider,count(*)::int AS rows FROM public.competitions GROUP BY provider
             UNION ALL SELECT 'teams',provider,count(*)::int FROM public.teams GROUP BY provider
             UNION ALL SELECT 'fixtures',provider,count(*)::int FROM public.fixtures GROUP BY provider
