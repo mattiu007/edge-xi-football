@@ -355,51 +355,44 @@ async function basketballHistoryHandler(sql, body, res) {
   if (body.mode === 'basketball-history-probe') {
     const key=process.env.SPORTAPI_KEY;
     if (!key) return res.status(503).json({ok:false,error:'SportAPI key is not configured.'});
-    const leagues=[{id:'6',name:'NBL Australia'},{id:'13',name:'EuroLeague'},{id:'14',name:'EuroCup'}];
-    const dates=[
-      '2022-10-15','2023-01-15','2023-04-15',
-      '2023-10-15','2024-01-15','2024-04-15',
-      '2024-10-15','2025-01-15','2025-04-15'
+    const checks=[
+      {date:'2023-01-15',filter:null,label:'historical_unfiltered'},
+      {date:'2023-01-15',filter:'1',label:'historical_nba_id'},
+      {date:'2023-01-15',filter:'nba',label:'historical_nba_slug'},
+      {date:'2023-01-15',filter:'6,13,14',label:'historical_target_ids'},
+      {date:'2023-01-15',filter:'nbl,euroleague,eurocup',label:'historical_target_slugs'},
+      {date:'2026-12-23',filter:null,label:'recent_unfiltered_control'},
+      {date:'2026-12-23',filter:'1',label:'recent_nba_id_control'}
     ];
     const results=[];
-    let requests=0;
-    for (const date of dates) {
-      requests++;
-      const url='https://sportapi.ai/api/basketball/games/date/'+date+'?league='+leagues.map(x=>x.id).join(',');
-      const response=await fetch(url,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
+    for (const check of checks) {
+      const query=check.filter?'?league='+encodeURIComponent(check.filter):'';
+      const response=await fetch('https://sportapi.ai/api/basketball/games/date/'+check.date+query,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
       const raw=await response.text(); let payload;
-      try { payload=JSON.parse(raw); } catch { results.push({date,http_status:response.status,state:'invalid_json'}); continue; }
+      try { payload=JSON.parse(raw); } catch { results.push({label:check.label,date:check.date,filter:check.filter,http_status:response.status,state:'invalid_json'}); continue; }
       const games=Array.isArray(payload.data)?payload.data:[];
-      const valid=response.ok&&payload.success!==false;
+      const counts={};
+      for (const game of games) {
+        const league=game.league||{};
+        const id=String(league.id??game.league_id??'unknown');
+        const name=String(league.name||id);
+        const key=name+' ('+id+')';
+        counts[key]=(counts[key]||0)+1;
+      }
       results.push({
-        date,http_status:response.status,
-        state:!response.ok?'http_error':payload.success===false?'provider_error':'date_checked',
-        total_games_returned:games.length,
-        by_league:leagues.map(league=>{
-          const selected=games.filter(g=>String(g.league?.id??g.league_id??'')===league.id);
-          const seasonMatches=selected.filter(g=>String(g.season||'')===(
-            date<'2023-07-01'?'2022-23':date<'2024-07-01'?'2023-24':'2024-25'
-          ));
-          return {
-            league:league.name,league_id:league.id,
-            returned_games:selected.length,
-            target_season_games:seasonMatches.length,
-            sample:seasonMatches[0]?{
-              id:seasonMatches[0].id,season:seasonMatches[0].season,
-              start:seasonMatches[0].start,status:seasonMatches[0].status,
-              has_boxscore:Boolean(seasonMatches[0].has_boxscore),
-              home_periods:seasonMatches[0].home?.periods?.length??0,
-              away_periods:seasonMatches[0].away?.periods?.length??0
-            }:null
-          };
-        })
+        label:check.label,date:check.date,filter:check.filter,
+        http_status:response.status,state:!response.ok?'http_error':payload.success===false?'provider_error':'checked',
+        provider_count:payload.count??null,returned_games:games.length,
+        league_counts:counts,
+        samples:games.slice(0,3).map(g=>({id:g.id,league_id:g.league?.id??g.league_id??null,league:g.league?.name||null,season:g.season||null,start:g.start||null,status:g.status||null}))
       });
     }
     return res.status(200).json({
-      ok:true,read_only:true,database_writes:0,provider_requests:requests,
-      method:'GET /api/basketball/games/date/{date}?league=6,13,14',
-      scope:leagues,dates_tested:dates,results,
-      note:'Representative historical date checks using the same date endpoint as the importer. Empty dates do not prove a season has no games. No database writes.'
+      ok:true,read_only:true,database_writes:0,provider_requests:checks.length,
+      method:'GET /api/basketball/games/date/{date} with historical and recent controls',
+      purpose:'Compare historical endpoint availability, unfiltered results, and league ID versus slug filters.',
+      results,
+      note:'Diagnostic only. No database writes or imports. A successful empty response is not proof that a league has no historical games.'
     });
   }
   if (body.mode === 'basketball-history-status') {
