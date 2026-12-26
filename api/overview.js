@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import { trainBasketballModels, runBasketballBacktest } from '../lib/basketball-models.js';
 import { assessModelRegistry } from '../lib/model-governance.js';
 import { buildBasketballGovernanceReport } from '../lib/basketball-governance.js';
+import { evaluateBasketballOverMarkets } from '../lib/basketball-market-evaluation.js';
 
 const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
 export default async function handler(req, res) {
@@ -102,7 +103,7 @@ async function basketballDataset(req, res, connection) {
   const limit = Math.min(2000, Math.max(100, Number.parseInt(req.query?.limit || '1000', 10) || 1000));
   try {
     const sql = neon(connection);
-    const [summaryRows, datasetRows, marketReadinessRows] = await Promise.all([
+    const [summaryRows, datasetRows, marketReadinessRows, marketSnapshotRows] = await Promise.all([
       sql`WITH basketball AS (
         SELECT f.id, f.status, f.home_score, f.away_score, f.scheduled_at
         FROM public.fixtures f
@@ -205,12 +206,51 @@ async function basketballDataset(req, res, connection) {
         count(*) FILTER (WHERE m.is_active AND m.line IS NOT NULL)::int AS markets_with_lines,
         (SELECT count(*)::int FROM public.odds_snapshots o JOIN public.fixtures f ON f.id=o.fixture_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1)) AS odds_snapshots
       FROM public.markets m
-      WHERE m.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1)`
+      WHERE m.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1)`,
+      sql`SELECT o.fixture_id, f.scheduled_at, o.market_id, m.period_scope, m.selection_scope,
+        o.selection_key, o.line, o.decimal_odds, o.bookmaker_id, o.captured_at,
+        f.home_score AS target_home_full_game, f.away_score AS target_away_full_game,
+        CASE WHEN q.hq1 IS NOT NULL AND q.hq2 IS NOT NULL THEN q.hq1+q.hq2 END AS target_home_first_half,
+        CASE WHEN q.aq1 IS NOT NULL AND q.aq2 IS NOT NULL THEN q.aq1+q.aq2 END AS target_away_first_half,
+        CASE WHEN q.hq3 IS NOT NULL AND q.hq4 IS NOT NULL THEN q.hq3+q.hq4 END AS target_home_second_half,
+        CASE WHEN q.aq3 IS NOT NULL AND q.aq4 IS NOT NULL THEN q.aq3+q.aq4 END AS target_away_second_half,
+        q.hq1 AS target_home_q1, q.aq1 AS target_away_q1,
+        q.hq2 AS target_home_q2, q.aq2 AS target_away_q2,
+        q.hq3 AS target_home_q3, q.aq3 AS target_away_q3,
+        q.hq4 AS target_home_q4, q.aq4 AS target_away_q4
+      FROM public.odds_snapshots o
+      JOIN public.markets m ON m.id=o.market_id
+      JOIN public.fixtures f ON f.id=o.fixture_id
+      LEFT JOIN LATERAL (
+        SELECT
+          max(home_score) FILTER (WHERE period_type='quarter' AND period_number=1 AND is_final) AS hq1,
+          max(away_score) FILTER (WHERE period_type='quarter' AND period_number=1 AND is_final) AS aq1,
+          max(home_score) FILTER (WHERE period_type='quarter' AND period_number=2 AND is_final) AS hq2,
+          max(away_score) FILTER (WHERE period_type='quarter' AND period_number=2 AND is_final) AS aq2,
+          max(home_score) FILTER (WHERE period_type='quarter' AND period_number=3 AND is_final) AS hq3,
+          max(away_score) FILTER (WHERE period_type='quarter' AND period_number=3 AND is_final) AS aq3,
+          max(home_score) FILTER (WHERE period_type='quarter' AND period_number=4 AND is_final) AS hq4,
+          max(away_score) FILTER (WHERE period_type='quarter' AND period_number=4 AND is_final) AS aq4
+        FROM public.fixture_period_scores WHERE fixture_id=f.id
+      ) q ON true
+      WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1)
+        AND f.provider='sportapi' AND f.status='finished' AND m.market_code='points_over'`
     ]);
     const summary = summaryRows[0] || {};
     const evaluation = trainBasketballModels(datasetRows);
     const backtest = runBasketballBacktest(datasetRows);
     const marketReadiness = marketReadinessRows[0] || { active_markets: 0, markets_with_lines: 0, odds_snapshots: 0 };
+    const marketFixtures = [...new Map(marketSnapshotRows.map(row => [String(row.fixture_id), {
+      fixture_id: row.fixture_id, scheduled_at: row.scheduled_at,
+      target_home_full_game: row.target_home_full_game, target_away_full_game: row.target_away_full_game,
+      target_home_first_half: row.target_home_first_half, target_away_first_half: row.target_away_first_half,
+      target_home_second_half: row.target_home_second_half, target_away_second_half: row.target_away_second_half,
+      target_home_q1: row.target_home_q1, target_away_q1: row.target_away_q1,
+      target_home_q2: row.target_home_q2, target_away_q2: row.target_away_q2,
+      target_home_q3: row.target_home_q3, target_away_q3: row.target_away_q3,
+      target_home_q4: row.target_home_q4, target_away_q4: row.target_away_q4
+    }])).values()];
+    const marketEvaluation = evaluateBasketballOverMarkets({ fixtures: marketFixtures, snapshots: marketSnapshotRows });
     const governanceReport = buildBasketballGovernanceReport({ backtest, datasetRows, marketReadiness });
     return res.status(200).json({
       ok: true, read_only: true, source: 'sportapi',
@@ -226,6 +266,7 @@ async function basketballDataset(req, res, connection) {
       backtest,
       governance: governanceReport,
       market_readiness: marketReadiness,
+      market_evaluation: marketEvaluation,
       rows: datasetRows
     });
   } catch (error) {
