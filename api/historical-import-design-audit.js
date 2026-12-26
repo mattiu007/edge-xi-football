@@ -201,6 +201,42 @@ export default async function handler(req, res) {
   if(!connection) return res.status(503).json({ok:false,error:'Database connection is not configured.'});
   try {
     const sql=neon(connection);
+    if(body.mode==='basketball-catalogue') {
+      const providerKey=process.env.SPORTAPI_KEY;
+      if(!providerKey) return res.status(503).json({ok:false,error:'SportAPI key is not configured.'});
+      const date=new Date().toISOString().slice(0,10);
+      const headers={'X-Api-Key':providerKey,Accept:'application/json'};
+      const [leagueResponse,gameResponse]=await Promise.all([
+        fetch('https://sportapi.ai/api/basketball/leagues',{headers,signal:AbortSignal.timeout(15000)}),
+        fetch('https://sportapi.ai/api/basketball/games/date/'+date,{headers,signal:AbortSignal.timeout(15000)})
+      ]);
+      const [leagueText,gameText]=await Promise.all([leagueResponse.text(),gameResponse.text()]);
+      let leaguePayload,gamePayload;
+      try{leaguePayload=JSON.parse(leagueText);gamePayload=JSON.parse(gameText)}
+      catch{return res.status(502).json({ok:false,error:'SportAPI returned a non-JSON basketball response.',requests_made:2})}
+      if(!leagueResponse.ok||leaguePayload.success===false||!Array.isArray(leaguePayload.data))
+        return res.status(502).json({ok:false,error:'Basketball league catalogue request failed.',http_status:leagueResponse.status,provider_error:leaguePayload.error||null,requests_made:2});
+      if(!gameResponse.ok||gamePayload.success===false||!Array.isArray(gamePayload.data))
+        return res.status(502).json({ok:false,error:'Basketball games sample request failed.',http_status:gameResponse.status,provider_error:gamePayload.error||null,requests_made:2});
+      const leagues=leaguePayload.data.map(l=>{
+        const gender=String(l.gender||'').toLowerCase(),slug=String(l.slug||'').toLowerCase(),name=String(l.name||'');
+        const youth=/\\b(u\\s*\d{1,2}|under\\s*\d{1,2}|youth|junior|academy)\\b/i.test(name+' '+slug);
+        const women=/women|woman|female|girls|\\bwnba\\b/i.test(name+' '+slug)||gender==='women';
+        const amateur=/ncaa|college|university|amateur/i.test(name+' '+slug);
+        const state=women||youth?'excluded':amateur?'review_amateur_scope':gender==='men'?'candidate':'review_gender';
+        return {id:String(l.id),slug:l.slug||null,name,country:l.country||null,gender:l.gender||null,type:l.type||null,current_season:l.current_season||null,teams:Number(l.teams||0),games:Number(l.games||0),box_scores:Boolean(l.box_scores),state};
+      });
+      const games=gamePayload.data;
+      const samples=games.slice(0,5).map(g=>({id:g.id,league:g.league?.name||null,league_id:g.league?.id??null,season:g.season||null,start:g.start||null,status:g.status||null,home:g.home?.name||null,away:g.away?.name||null,home_score:g.home?.score??null,away_score:g.away?.score??null,home_periods:Array.isArray(g.home?.periods)?g.home.periods:[],away_periods:Array.isArray(g.away?.periods)?g.away.periods:[],has_boxscore:Boolean(g.has_boxscore)}));
+      return res.status(200).json({
+        ok:true,read_only:true,database_writes:0,provider:'SportAPI.ai',requests_made:2,sample_date:date,
+        rate_limits:{daily_remaining:leagueResponse.headers.get('x-ratelimit-remaining'),monthly_remaining:leagueResponse.headers.get('x-ratelimit-month-remaining')},
+        league_count:leagues.length,classification_counts:leagues.reduce((a,l)=>(a[l.state]=(a[l.state]||0)+1,a),{}),
+        league_candidates:leagues.filter(l=>l.state==='candidate'),review_leagues:leagues.filter(l=>l.state.startsWith('review')),excluded_leagues:leagues.filter(l=>l.state==='excluded'),
+        sample_games_count:games.length,games_with_period_scores:games.filter(g=>Array.isArray(g.home?.periods)&&g.home.periods.length&&Array.isArray(g.away?.periods)&&g.away.periods.length).length,
+        sample_games:samples,note:'Read-only basketball catalogue and period-score preflight. Men-only leagues are candidates; NCAA/college competitions and unknown gender remain for review. No database writes.'
+      });
+    }
     if(['import-plan','import-status','import-run'].includes(body.mode)) {
       const importerMode=body.mode.slice('import-'.length);
       return historicalImportHandler({method:req.method,body:{...body,mode:importerMode}},res);
