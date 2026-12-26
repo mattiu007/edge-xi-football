@@ -41,6 +41,7 @@
 <details class="panel"><summary><b>Historical backtest</b><span class="sub">Chronological out-of-sample results</span></summary>
 <p class="notice" id="basketball-backtest-note">Waiting for the historical dataset audit.</p>
 <div class="tablewrap"><table class="data-table"><thead><tr><th>Market target</th><th>Tested</th><th>Model metric</th><th>Baseline</th><th>Comparison</th></tr></thead><tbody id="basketball-backtest-rows"><tr><td colspan="5" class="muted">Backtest results will appear here.</td></tr></tbody></table></div>
+<details class="market-group"><summary><b>Model governance gates</b><span class="sub">Evidence required before approval</span></summary><div class="list" id="basketball-governance-gates"><div class="empty">Waiting for backtest evidence.</div></div><p class="notice" id="basketball-governance-note">No model is activated or published by this evaluation.</p></details>
 </details>
 <details class="panel"><summary><b>Scoring by period</b><span class="sub"> Imported score averages and completed periods</span></summary>
 <div class="grid" id="basketball-data-metrics" style="margin-top:12px"></div>
@@ -110,6 +111,11 @@ async function loadBasketball(){
     rows.push(`<tr><td><b>${esc(periodLabels[x.period]||x.period)} · ${esc(selectionLabels[x.selection]||x.selection)}</b></td><td>${num(x.samples)}</td><td>${x.samples?Number(x.mae).toFixed(2):'—'}</td><td>${x.samples?Number(x.baseline_mae).toFixed(2):'—'}</td><td>${x.improvement_vs_baseline_pct==null?'—':Number(x.improvement_vs_baseline_pct).toFixed(1)+'%'}</td></tr>`);
   }
   $('#basketball-backtest-rows').innerHTML=rows.length?rows.join(''):'<tr><td colspan="5" class="muted">Insufficient history to run an out-of-sample backtest.</td></tr>';
+  const governance=ds.governance||{},gates=governance.gates||[];
+  const gateLabels={available:'Available',evaluated:'Evaluated',improved:'Improved',passed:'Passed',blocked:'Blocked',not_passed:'Not passed'};
+  $('#basketball-governance-gates').innerHTML=gates.length?gates.map(g=>'<div class="item"><div><b>'+esc(g.key.replaceAll('_',' '))+'</b><div class="meta">'+esc(g.detail)+'</div></div><span class="tag">'+esc(gateLabels[g.status]||g.status)+'</span></div>').join(''):'<div class="empty">Governance evidence is unavailable.</div>';
+  const assessment=governance.model_assessment||{};
+  $('#basketball-governance-note').textContent='Model status: '+(assessment.status||'unavailable')+'. '+(assessment.errors?.join(' ')||'No governance errors reported.')+' No model is registered, activated or published by this evaluation.';
   const backtestState=bt.status==='evaluated'? `Expanding-window chronological test: ${num(bt.test_rows)} test fixtures across ${num(bt.batches)} batches. Earlier fixtures only are used for each forecast.` : (bt.message||'More historical games are required before backtesting.');
   $('#basketball-backtest-note').textContent=`${backtestState} ${num(mr.active_markets)} active markets; ${num(mr.markets_with_lines)} have a configured points line; ${num(mr.odds_snapshots)} basketball odds snapshots. Score MAE measures forecast error, not betting hit rate. Over probabilities and ROI remain unavailable until real lines and odds are ingested.`;
  }catch(e){$('#basketball-readiness').innerHTML='<div class="empty">Dataset audit is temporarily unavailable.</div>';$('#basketball-backtest-rows').innerHTML='<tr><td colspan="5" class="muted">Backtest audit is temporarily unavailable.</td></tr>'}
