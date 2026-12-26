@@ -215,6 +215,8 @@ async function basketballDataset(req, res, connection) {
       feature_columns: ['home_prior_games','home_prior_avg_for','home_prior_avg_against','home_prior_win_rate','away_prior_games','away_prior_avg_for','away_prior_avg_against','away_prior_win_rate'],
       target_columns: ['target_moneyline','target_home_full_game','target_away_full_game','target_combined_full_game','target_home_first_half','target_away_first_half','target_home_second_half','target_away_second_half','target_home_q1','target_away_q1','target_home_q2','target_away_q2','target_home_q3','target_away_q3','target_home_q4','target_away_q4'],
       evaluation,
+      backtest,
+      market_readiness: marketReadiness,
       rows: datasetRows
     });
   } catch (error) {
