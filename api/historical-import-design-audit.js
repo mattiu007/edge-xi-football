@@ -220,8 +220,8 @@ export default async function handler(req, res) {
         return res.status(502).json({ok:false,error:'Basketball games sample request failed.',http_status:gameResponse.status,provider_error:gamePayload.error||null,requests_made:2});
       const leagues=leaguePayload.data.map(l=>{
         const gender=String(l.gender||'').toLowerCase(),slug=String(l.slug||'').toLowerCase(),name=String(l.name||'');
-        const youth=/\\b(u\\s*\d{1,2}|under\\s*\d{1,2}|youth|junior|academy)\\b/i.test(name+' '+slug);
-        const women=/women|woman|female|girls|\\bwnba\\b/i.test(name+' '+slug)||gender==='women';
+        const youth=/\b(u\s*\d{1,2}|under\s*\d{1,2}|youth|junior|academy)\b/i.test(name+' '+slug);
+        const women=/women|woman|female|girls|\bwnba\b/i.test(name+' '+slug)||gender==='women';
         const amateur=/ncaa|college|university|amateur/i.test(name+' '+slug);
         const state=women||youth?'excluded':amateur?'review_amateur_scope':gender==='men'?'candidate':'review_gender';
         return {id:String(l.id),slug:l.slug||null,name,country:l.country||null,gender:l.gender||null,type:l.type||null,current_season:l.current_season||null,teams:Number(l.teams||0),games:Number(l.games||0),box_scores:Boolean(l.box_scores),state};
