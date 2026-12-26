@@ -189,6 +189,121 @@ async function historicalImportHandler(req,res){
  }
 }
 
+
+async function basketballSyncHandler(sql, body, res) {
+  const allowed = new Map([
+    ['1',{name:'NBA',country:'USA'}],
+    ['6',{name:'NBL',country:'Australia'}],
+    ['13',{name:'EuroLeague',country:'Europe'}],
+    ['14',{name:'EuroCup',country:'Europe'}]
+  ]);
+  const sportRows = await sql`SELECT id FROM public.sports WHERE code='basketball' LIMIT 1`;
+  if (!sportRows.length) return res.status(409).json({ok:false,error:'Basketball sport is not configured.'});
+  const sportId = sportRows[0].id;
+  if (body.mode === 'basketball-status') {
+    const [counts, sync, runs] = await Promise.all([
+      sql`SELECT
+        (SELECT count(*)::int FROM public.competitions WHERE sport_id=${sportId} AND provider='sportapi') AS competitions,
+        (SELECT count(*)::int FROM public.teams WHERE sport_id=${sportId} AND provider='sportapi') AS teams,
+        (SELECT count(*)::int FROM public.fixtures WHERE sport_id=${sportId} AND provider='sportapi') AS fixtures,
+        (SELECT count(*)::int FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id WHERE f.sport_id=${sportId} AND f.provider='sportapi') AS period_scores`,
+      sql`SELECT resource,cursor_value,status,last_success_at,last_attempt_at,metadata FROM public.provider_sync_state WHERE sport_id=${sportId} AND provider='sportapi' AND resource='basketball_fixtures_by_date'`,
+      sql`SELECT status,records_seen,records_inserted,records_updated,window_start,window_end,started_at,finished_at,error_message FROM public.ingestion_runs WHERE sport_id=${sportId} AND provider='sportapi' AND entity_type='basketball_fixtures' ORDER BY started_at DESC LIMIT 5`
+    ]);
+    return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,scope:[...allowed.keys()],counts:counts[0],sync_state:sync[0]||null,recent_runs:runs});
+  }
+  const date = typeof body.date === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(body.date) ? body.date : new Date().toISOString().slice(0,10);
+  if (body.mode === 'basketball-run' && body.confirm !== 'START EDGE XI BASKETBALL SYNC')
+    return res.status(400).json({ok:false,error:'Basketball sync requires the exact explicit confirmation phrase.'});
+  const key = process.env.SPORTAPI_KEY;
+  if (!key) return res.status(503).json({ok:false,error:'SportAPI key is not configured.'});
+  const response = await fetch('https://sportapi.ai/api/basketball/games/date/'+date,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
+  const raw = await response.text();
+  let payload;
+  try { payload = JSON.parse(raw); } catch { return res.status(502).json({ok:false,error:'SportAPI returned non-JSON basketball data.',provider_requests:1}); }
+  if (!response.ok || payload.success === false || !Array.isArray(payload.data))
+    return res.status(502).json({ok:false,error:'Basketball games request failed.',http_status:response.status,provider_error:payload.error||null,provider_requests:1});
+  const games = payload.data.filter(g => allowed.has(String(g.league?.id ?? g.league_id ?? '')));
+  const preview = {
+    date,provider:'SportAPI.ai',provider_requests:1,eligible_games:games.length,
+    leagues:[...new Set(games.map(g=>String(g.league?.id ?? g.league_id)))].map(id=>({id,...allowed.get(id)})),
+    games_with_period_scores:games.filter(g=>Array.isArray(g.home?.periods)&&g.home.periods.length>0&&Array.isArray(g.away?.periods)&&g.away.periods.length>0).length,
+    sample_games:games.slice(0,8).map(g=>({id:g.id,league:allowed.get(String(g.league?.id ?? g.league_id))?.name||g.league?.name||null,start:g.start||null,status:g.status||null,home:g.home?.name||null,away:g.away?.name||null,home_periods:g.home?.periods||[],away_periods:g.away?.periods||[]})),
+    rate_limits:{daily_remaining:response.headers.get('x-ratelimit-remaining'),monthly_remaining:response.headers.get('x-ratelimit-month-remaining')}
+  };
+  if (body.mode === 'basketball-plan')
+    return res.status(200).json({ok:true,read_only:true,database_writes:0,...preview,scope_note:'Only NBA, NBL Australia, EuroLeague and EuroCup are in the initial professional-league scope. G League, summer tournaments, Olympics, NCAA and women’s leagues are not ingested.'});
+  if (body.mode !== 'basketball-run') return res.status(400).json({ok:false,error:'Unknown basketball sync mode.'});
+  const competitions = [...new Map(games.map(g=>{
+    const id=String(g.league?.id ?? g.league_id),meta=allowed.get(id);
+    return [id+'|'+String(g.season||''),{league_id:id,name:meta.name,country:meta.country,season:String(g.season||''),raw_data:g.league||{id}}];
+  })).values()].filter(x=>x.season);
+  const teamsMap = new Map();
+  for (const g of games) {
+    const leagueId=String(g.league?.id ?? g.league_id),meta=allowed.get(leagueId);
+    for (const side of ['home','away']) {
+      const t=g[side];
+      if (t?.id!=null && t?.name) teamsMap.set(String(t.id),{team_id:String(t.id),name:String(t.name),country:meta.country,abbreviation:t.abbreviation||t.short_name||null,logo_url:t.logo||null,raw_data:t});
+    }
+  }
+  const fixtures = games.filter(g=>g.id!=null&&g.home?.id!=null&&g.away?.id!=null&&g.home?.name&&g.away?.name&&g.start).map(g=>{
+    const leagueId=String(g.league?.id ?? g.league_id),meta=allowed.get(leagueId);
+    return {event_id:String(g.id),league_id:leagueId,season:String(g.season||''),home_id:String(g.home.id),away_id:String(g.away.id),scheduled_at:String(g.start),status:String(g.status||'NS'),home_score:Number.isFinite(Number(g.home.score))?Number(g.home.score):null,away_score:Number.isFinite(Number(g.away.score))?Number(g.away.score):null,raw_data:g};
+  }).filter(g=>g.season);
+  const scores=[];
+  const finalStatuses=new Set(['FT','AOT','POST']);
+  for (const g of fixtures) {
+    const source=games.find(x=>String(x.id)===g.event_id);
+    const hp=Array.isArray(source?.home?.periods)?source.home.periods:[];
+    const ap=Array.isArray(source?.away?.periods)?source.away.periods:[];
+    const status=g.status.toUpperCase();
+    const current=status.match(/^Q([1-4])$/)?Number(status[1]):0;
+    for (let i=0;i<Math.min(4,Math.max(hp.length,ap.length));i++) {
+      const h=hp[i],a=ap[i];
+      if (h==null || a==null || !Number.isFinite(Number(h)) || !Number.isFinite(Number(a))) continue;
+      scores.push({event_id:g.event_id,period_type:'quarter',period_number:i+1,home_score:Number(h),away_score:Number(a),is_final:finalStatuses.has(status)||(current>i+1)||['Q4','OT','HT'].includes(status)});
+    }
+    if (hp.length>=2&&ap.length>=2&&hp[0]!=null&&hp[1]!=null&&ap[0]!=null&&ap[1]!=null) {
+      scores.push({event_id:g.event_id,period_type:'half',period_number:1,home_score:Number(hp[0])+Number(hp[1]),away_score:Number(ap[0])+Number(ap[1]),is_final:finalStatuses.has(status)||['Q3','Q4','OT','HT'].includes(status)});
+    }
+  }
+  const runRows = await sql`INSERT INTO public.ingestion_runs(sport_id,provider,entity_type,window_start,window_end,status,records_seen,records_inserted,records_updated,started_at) VALUES(${sportId},'sportapi','basketball_fixtures',${date},${date},'running',0,0,0,now()) RETURNING id`;
+  const runId=runRows[0].id;
+  try {
+    const result=await sql`
+      WITH ci AS (SELECT * FROM jsonb_to_recordset(${JSON.stringify(competitions)}::jsonb) AS x(league_id text,name text,country text,season text,raw_data jsonb)),
+      cu AS (INSERT INTO public.competitions(sport_id,provider,provider_competition_id,name,country,season,is_active,raw_data)
+        SELECT ${sportId},'sportapi',league_id,name,country,season,true,raw_data FROM ci
+        ON CONFLICT(provider,provider_competition_id,season) DO UPDATE SET name=EXCLUDED.name,country=EXCLUDED.country,is_active=true,raw_data=EXCLUDED.raw_data,updated_at=now()
+        RETURNING id,provider_competition_id,season),
+      ti AS (SELECT * FROM jsonb_to_recordset(${JSON.stringify([...teamsMap.values()])}::jsonb) AS x(team_id text,name text,country text,abbreviation text,logo_url text,raw_data jsonb)),
+      tu AS (INSERT INTO public.teams(sport_id,provider,provider_team_id,name,country,abbreviation,logo_url,raw_data)
+        SELECT ${sportId},'sportapi',team_id,name,country,abbreviation,logo_url,raw_data FROM ti
+        ON CONFLICT(sport_id,provider,provider_team_id) DO UPDATE SET name=EXCLUDED.name,country=EXCLUDED.country,abbreviation=EXCLUDED.abbreviation,logo_url=EXCLUDED.logo_url,raw_data=EXCLUDED.raw_data,updated_at=now()
+        RETURNING id,provider_team_id),
+      fi AS (SELECT * FROM jsonb_to_recordset(${JSON.stringify(fixtures)}::jsonb) AS x(event_id text,league_id text,season text,home_id text,away_id text,scheduled_at text,status text,home_score numeric,away_score numeric,raw_data jsonb)),
+      fu AS (INSERT INTO public.fixtures(sport_id,competition_id,provider,provider_event_id,season,home_team_id,away_team_id,scheduled_at,status,home_score,away_score,raw_data)
+        SELECT ${sportId},c.id,'sportapi',f.event_id,f.season,h.id,a.id,f.scheduled_at::timestamptz,f.status,f.home_score,f.away_score,f.raw_data
+        FROM fi f JOIN cu c ON c.provider_competition_id=f.league_id AND c.season=f.season JOIN tu h ON h.provider_team_id=f.home_id JOIN tu a ON a.provider_team_id=f.away_id
+        ON CONFLICT(sport_id,provider,provider_event_id) DO UPDATE SET competition_id=EXCLUDED.competition_id,season=EXCLUDED.season,home_team_id=EXCLUDED.home_team_id,away_team_id=EXCLUDED.away_team_id,scheduled_at=EXCLUDED.scheduled_at,status=EXCLUDED.status,home_score=EXCLUDED.home_score,away_score=EXCLUDED.away_score,raw_data=EXCLUDED.raw_data,updated_at=now()
+        RETURNING id,provider_event_id),
+      si AS (SELECT * FROM jsonb_to_recordset(${JSON.stringify(scores)}::jsonb) AS x(event_id text,period_type text,period_number smallint,home_score numeric,away_score numeric,is_final boolean)),
+      su AS (INSERT INTO public.fixture_period_scores(fixture_id,period_type,period_number,home_score,away_score,is_final,raw_data)
+        SELECT fu.id,si.period_type,si.period_number,si.home_score,si.away_score,si.is_final,to_jsonb(si) FROM si JOIN fu ON fu.provider_event_id=si.event_id
+        ON CONFLICT(fixture_id,period_type,period_number) DO UPDATE SET home_score=EXCLUDED.home_score,away_score=EXCLUDED.away_score,is_final=EXCLUDED.is_final,raw_data=EXCLUDED.raw_data
+        RETURNING id)
+      SELECT (SELECT count(*)::int FROM fu) AS fixtures_upserted,(SELECT count(*)::int FROM su) AS period_scores_upserted`;
+    await sql`UPDATE public.ingestion_runs SET status='success',records_seen=${fixtures.length},records_inserted=${Number(result[0]?.fixtures_upserted||0)},records_updated=0,finished_at=now() WHERE id=${runId}`;
+    await sql`INSERT INTO public.provider_sync_state(sport_id,provider,resource,cursor_value,status,last_success_at,last_attempt_at,metadata)
+      VALUES(${sportId},'sportapi','basketball_fixtures_by_date',${date},'success',now(),now(),jsonb_build_object('last_provider_requests',1,'fixtures_upserted',${Number(result[0]?.fixtures_upserted||0)},'period_scores_upserted',${Number(result[0]?.period_scores_upserted||0)},'daily_remaining',${response.headers.get('x-ratelimit-remaining')},'monthly_remaining',${response.headers.get('x-ratelimit-month-remaining')}))
+      ON CONFLICT(sport_id,provider,resource) DO UPDATE SET cursor_value=EXCLUDED.cursor_value,status='success',last_success_at=now(),last_attempt_at=now(),metadata=COALESCE(public.provider_sync_state.metadata,'{}'::jsonb)||EXCLUDED.metadata`;
+    return res.status(200).json({ok:true,read_only:false,database_writes:true,date,scope:[...allowed.keys()],provider_requests:1,eligible_games:games.length,fixtures_validated:fixtures.length,fixtures_upserted:Number(result[0]?.fixtures_upserted||0),period_scores_upserted:Number(result[0]?.period_scores_upserted||0),rate_limits:preview.rate_limits,ingestion_run_id:runId});
+  } catch(error) {
+    await sql`UPDATE public.ingestion_runs SET status='failed',finished_at=now(),error_message=${String(error.message||error).slice(0,800)} WHERE id=${runId}`;
+    throw error;
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
@@ -201,6 +316,7 @@ export default async function handler(req, res) {
   if(!connection) return res.status(503).json({ok:false,error:'Database connection is not configured.'});
   try {
     const sql=neon(connection);
+    if(['basketball-plan','basketball-status','basketball-run'].includes(body.mode)) return await basketballSyncHandler(sql,body,res);
     if(body.mode==='basketball-catalogue') {
       const providerKey=process.env.SPORTAPI_KEY;
       if(!providerKey) return res.status(503).json({ok:false,error:'SportAPI key is not configured.'});
