@@ -352,6 +352,27 @@ async function basketballHistoryHandler(sql, body, res) {
     const missing=allowed.filter(l=>!result.windows.some(w=>w.league_id===l.id));
     return {dates:result.dates,windows:result.windows,missing,limits,provider_requests:allowed.length};
   }
+  if (body.mode === 'basketball-history-probe') {
+    const key=process.env.SPORTAPI_KEY;
+    if (!key) return res.status(503).json({ok:false,error:'SportAPI key is not configured.'});
+    const leagues=[{id:'6',name:'NBL Australia'},{id:'13',name:'EuroLeague'},{id:'14',name:'EuroCup'}];
+    const seasons=['2022-23','2023-24','2024-25'];
+    const results=[];
+    let requests=0;
+    for (const league of leagues) {
+      for (const season of seasons) {
+        requests++;
+        const url='https://sportapi.ai/api/basketball/leagues/'+league.id+'/games?status=finished&season='+encodeURIComponent(season)+'&limit=200';
+        const response=await fetch(url,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
+        const raw=await response.text(); let payload;
+        try { payload=JSON.parse(raw); } catch { results.push({league:league.name,league_id:league.id,season,http_status:response.status,state:'invalid_json'}); continue; }
+        const games=Array.isArray(payload.data)?payload.data:[];
+        const valid= response.ok && payload.success!==false && games.length>0;
+        results.push({league:league.name,league_id:league.id,season,http_status:response.status,state:!response.ok?'http_error':payload.success===false?'provider_error':games.length?'games_found':'no_games_returned',returned_games:games.length,first_game:games[0]?.start||null,last_game:games.at(-1)?.start||null,sample:{id:games[0]?.id??null,status:games[0]?.status??null,has_boxscore:games[0]?.has_boxscore??null,home_periods:games[0]?.home?.periods?.length??0,away_periods:games[0]?.away?.periods?.length??0}});
+      }
+    }
+    return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:requests,method:'GET /api/basketball/leagues/{league}/games?status=finished&season={season}&limit=200',scope:leagues,seasons_tested:seasons,results,rate_limits:'Inspect the response headers in the server runtime; no credentials are returned.',note:'Each season is probed independently. A non-empty result confirms at least one finished game is accessible, not complete season coverage. No database writes.'});
+  }
   if (body.mode === 'basketball-history-status') {
     const [state,counts,runs]=await Promise.all([
       sql`SELECT cursor_value,status,last_success_at,last_attempt_at,metadata FROM public.provider_sync_state WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`,
