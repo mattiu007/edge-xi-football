@@ -304,6 +304,134 @@ async function basketballSyncHandler(sql, body, res) {
   }
 }
 
+
+async function basketballHistoryHandler(sql, body, res) {
+  const allowed = [
+    {id:'1',name:'NBA'}, {id:'6',name:'NBL Australia'},
+    {id:'13',name:'EuroLeague'}, {id:'14',name:'EuroCup'}
+  ];
+  const sportRows = await sql`SELECT id FROM public.sports WHERE code='basketball' LIMIT 1`;
+  if (!sportRows.length) return res.status(409).json({ok:false,error:'Basketball sport is not configured.'});
+  const sportId = sportRows[0].id;
+  const resource = 'basketball_historical_fixtures';
+  const confirmation = 'START EDGE XI BASKETBALL HISTORICAL IMPORT';
+  const batchSize = 5, dailyCap = 700, monthlyCap = 5000, dailyReserve = 200, monthlyReserve = 1000;
+  const today = new Date().toISOString().slice(0,10);
+  const month = today.slice(0,7);
+  const floorDate = '2022-01-01';
+  const dayList = (seasons) => {
+    const set = new Set();
+    const windows = [];
+    for (const item of seasons) {
+      const first = String(item.first_game || '').slice(0,10);
+      const last = String(item.last_game || '').slice(0,10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(first) || !/^\d{4}-\d{2}-\d{2}$/.test(last) || first > last) continue;
+      const start = first < floorDate ? floorDate : first;
+      const end = last >= today ? new Date(Date.now()-86400000).toISOString().slice(0,10) : last;
+      if (start > end) continue;
+      windows.push({league_id:String(item.league_id),league:item.league,season:item.season,start,end});
+      for (let t=Date.parse(start+'T00:00:00Z'); t<=Date.parse(end+'T00:00:00Z'); t+=86400000) set.add(new Date(t).toISOString().slice(0,10));
+    }
+    return {dates:[...set].sort(),windows};
+  };
+  async function buildPlan() {
+    const key=process.env.SPORTAPI_KEY;
+    if (!key) throw new Error('SportAPI key is not configured.');
+    const seasons=[];
+    const limits=[];
+    for (const league of allowed) {
+      const response=await fetch('https://sportapi.ai/api/basketball/leagues/'+league.id,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
+      const raw=await response.text(); let payload;
+      try { payload=JSON.parse(raw); } catch { throw new Error('SportAPI returned non-JSON league history for '+league.name); }
+      if (!response.ok || payload.success===false || !payload.data) throw new Error('Could not read historical seasons for '+league.name+' (HTTP '+response.status+').');
+      limits.push({league:league.name,daily_remaining:response.headers.get('x-ratelimit-remaining'),monthly_remaining:response.headers.get('x-ratelimit-month-remaining')});
+      const entries=Array.isArray(payload.data.seasons)?payload.data.seasons:[];
+      for (const season of entries) seasons.push({...season,league_id:league.id,league:league.name});
+    }
+    const result=dayList(seasons);
+    const missing=allowed.filter(l=>!result.windows.some(w=>w.league_id===l.id));
+    return {dates:result.dates,windows:result.windows,missing,limits,provider_requests:allowed.length};
+  }
+  if (body.mode === 'basketball-history-status') {
+    const [state,counts,runs]=await Promise.all([
+      sql`SELECT cursor_value,status,last_success_at,last_attempt_at,metadata FROM public.provider_sync_state WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`,
+      sql`SELECT count(*)::int AS fixtures,(SELECT count(*)::int FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id WHERE f.sport_id=${sportId} AND f.provider='sportapi') AS period_scores FROM public.fixtures WHERE sport_id=${sportId} AND provider='sportapi'`,
+      sql`SELECT status,records_seen,records_inserted,records_updated,window_start,window_end,started_at,finished_at,error_message FROM public.ingestion_runs WHERE sport_id=${sportId} AND provider='sportapi' AND entity_type='basketball_fixtures' ORDER BY started_at DESC LIMIT 5`
+    ]);
+    const s=state[0]||null, dates=s?.metadata?.dates;
+    return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,scope:allowed,counts:counts[0],progress:s?{status:s.status,next_date:s.cursor_value,dates_total:Array.isArray(dates)?dates.length:null,dates_completed:Array.isArray(dates)&&s.cursor_value?dates.indexOf(s.cursor_value):null,last_success_at:s.last_success_at,metadata:{plan_id:s.metadata?.plan_id,season_windows:s.metadata?.season_windows?.length||0,day_requests:s.metadata?.day_requests||0,month_requests:s.metadata?.month_requests||0}}:null,recent_runs:runs});
+  }
+  if (body.mode === 'basketball-history-plan') {
+    try {
+      const p=await buildPlan();
+      return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:p.provider_requests,scope:allowed,window_start:floorDate,window_end:new Date(Date.now()-86400000).toISOString().slice(0,10),season_windows:p.windows,missing_leagues:p.missing,unique_dates:p.dates.length,first_date:p.dates[0]||null,last_date:p.dates.at(-1)||null,batch_size:batchSize,daily_cap:dailyCap,monthly_cap:monthlyCap,daily_reserve:dailyReserve,monthly_reserve:monthlyReserve,rate_limits:p.limits,note:'Read-only season discovery. The import has not started.'});
+    } catch(e) { return res.status(502).json({ok:false,error:e.message,read_only:true,database_writes:0}); }
+  }
+  if (body.mode !== 'basketball-history-run' || body.confirm !== confirmation)
+    return res.status(400).json({ok:false,error:'Historical basketball import requires the exact explicit confirmation phrase.'});
+  const lockId=Date.now()+'-'+Math.random().toString(36).slice(2);
+  const lock=await sql`INSERT INTO public.provider_sync_state(sport_id,provider,resource,cursor_value,status,metadata,last_attempt_at)
+    VALUES(${sportId},'sportapi',${resource},NULL,'running',jsonb_build_object('lease_id',${lockId},'lease_until',(now()+interval '5 minutes')::text),now())
+    ON CONFLICT(sport_id,provider,resource) DO UPDATE SET status='running',last_attempt_at=now(),metadata=COALESCE(public.provider_sync_state.metadata,'{}'::jsonb)||jsonb_build_object('lease_id',${lockId},'lease_until',(now()+interval '5 minutes')::text)
+    WHERE public.provider_sync_state.metadata->>'lease_until' IS NULL OR (public.provider_sync_state.metadata->>'lease_until')::timestamptz<now()
+    RETURNING cursor_value,metadata`;
+  if (!lock.length) return res.status(409).json({ok:false,error:'Another basketball historical batch is running.'});
+  let runLocked=true;
+  try {
+    let meta=lock[0].metadata||{};
+    if (meta.plan_id && meta.plan_id!=='basketball-four-league-2022-v1') throw new Error('Saved basketball cursor uses a different plan version; manual review required.');
+    let dates=Array.isArray(meta.dates)?meta.dates:null;
+    if (!dates) {
+      const p=await buildPlan();
+      if (p.missing.length) throw new Error('Historical season windows are missing for: '+p.missing.map(x=>x.name).join(', '));
+      if (!p.dates.length) throw new Error('No historical basketball dates were returned.');
+      dates=p.dates;
+      meta={...meta,dates,season_windows:p.windows,plan_id:'basketball-four-league-2022-v1',plan_created_at:new Date().toISOString(),day_requests:0,month_requests:0,day:today,month};
+      await sql`UPDATE public.provider_sync_state SET metadata=${JSON.stringify(meta)}::jsonb WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`;
+    }
+    let index=lock[0].cursor_value?dates.indexOf(lock[0].cursor_value):0;
+    if (lock[0].cursor_value==='COMPLETE') index=dates.length;
+    if (index<0) throw new Error('Saved basketball historical cursor is not in the stored date plan.');
+    let dayN=meta.day===today?Number(meta.day_requests||0):0;
+    let monthN=meta.month===month?Number(meta.month_requests||0):0;
+    let remD=meta.rate_day===today?Number(meta.daily_remaining):null;
+    let remM=meta.rate_month===month?Number(meta.monthly_remaining):null;
+    let requests=0,seen=0,inserted=0,updated=0,periodScores=0,status='partial',reason='batch_complete';
+    const startIndex=index;
+    for (;index<Math.min(dates.length,startIndex+batchSize);index++) {
+      if (dayN>=dailyCap || (remD!==null&&remD<=dailyReserve)) {status='paused_budget';reason='daily_budget';break;}
+      if (monthN>=monthlyCap || (remM!==null&&remM<=monthlyReserve)) {status='paused_budget';reason='monthly_budget';break;}
+      const date=dates[index];
+      const nextDay=dayN+1,nextMonth=monthN+1;
+      await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('day',${today},'month',${month},'day_requests',${nextDay},'month_requests',${nextMonth}) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`;
+      const fakeRes={statusCode:200,data:null,status(code){this.statusCode=code;return this;},json(data){this.data=data;return this;},setHeader(){}};
+      await basketballSyncHandler(sql,{mode:'basketball-run',date,confirm:'START EDGE XI BASKETBALL SYNC'},fakeRes);
+      const out=fakeRes.data||{};
+      if (fakeRes.statusCode!==200 || !out.ok) {status='paused_error';reason=out.error||'basketball_date_sync_failed';break;}
+      requests++;dayN=nextDay;monthN=nextMonth;seen+=Number(out.fixtures_validated||0);inserted+=Number(out.fixtures_inserted||0);updated+=Number(out.fixtures_updated||0);periodScores+=Number(out.period_scores_upserted||0);
+      remD=out.rate_limits?.daily_remaining==null?null:Number(out.rate_limits.daily_remaining);
+      remM=out.rate_limits?.monthly_remaining==null?null:Number(out.rate_limits.monthly_remaining);
+      const next=index+1<dates.length?dates[index+1]:'COMPLETE';
+      await sql`UPDATE public.provider_sync_state SET cursor_value=${next},status='running',last_success_at=now(),metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('plan_id','basketball-four-league-2022-v1','last_date',${date},'day',${today},'month',${month},'day_requests',${dayN},'month_requests',${monthN},'rate_day',${today},'rate_month',${month},'daily_remaining',${remD},'monthly_remaining',${remM}) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`;
+      if (remD===null||remM===null) {status='paused_budget';reason='rate_headers_missing';index++;break;}
+      if (remD<=dailyReserve||remM<=monthlyReserve) {status='paused_budget';reason='provider_reserve_reached';index++;break;}
+      if (next==='COMPLETE') {status='success';reason='complete';index++;break;}
+    }
+    const complete=index>=dates.length;
+    if (complete) {status='success';reason='complete';}
+    const next=complete?'COMPLETE':dates[index]||'COMPLETE';
+    await sql`UPDATE public.provider_sync_state SET cursor_value=${next},status=${status},last_attempt_at=now(),metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||jsonb_build_object('last_batch_reason',${reason}) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`;
+    runLocked=false;
+    return res.status(200).json({ok:true,read_only:false,database_writes:true,status,complete,reason,scope:allowed.map(x=>x.id),dates_total:dates.length,dates_completed:Math.min(index,dates.length),next_date:complete?null:dates[index],requests,fixtures_validated:seen,fixtures_inserted:inserted,fixtures_updated:updated,period_scores_upserted:periodScores,daily_remaining:remD,monthly_remaining:remM,batch_size:batchSize});
+  } catch(e) {
+    if (runLocked) {
+      try { await sql`UPDATE public.provider_sync_state SET status='failed',last_attempt_at=now(),metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||jsonb_build_object('last_error',${String(e.message||e).slice(0,800)}) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`; } catch {}
+    }
+    console.error('Edge XI basketball historical import failed',e);
+    return res.status(500).json({ok:false,error:String(e.message||'Basketball historical import failed').slice(0,800)});
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
@@ -317,6 +445,7 @@ export default async function handler(req, res) {
   try {
     const sql=neon(connection);
     if(['basketball-plan','basketball-status','basketball-run'].includes(body.mode)) return await basketballSyncHandler(sql,body,res);
+    if(['basketball-history-plan','basketball-history-status','basketball-history-run'].includes(body.mode)) return await basketballHistoryHandler(sql,body,res);
     if(body.mode==='basketball-catalogue') {
       const providerKey=process.env.SPORTAPI_KEY;
       if(!providerKey) return res.status(503).json({ok:false,error:'SportAPI key is not configured.'});
