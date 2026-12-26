@@ -86,7 +86,8 @@ async function loadBasketball(){
  try{
   const ds=await get('/api/overview?dataset=basketball&limit=2000'),r=ds.summary||{};
   $('#basketball-readiness').innerHTML=[['Finished games',r.finished_fixtures],['Full-game targets',r.full_game_targets],['First-half targets',r.first_half_targets],['Second-half targets',r.second_half_targets],['Complete quarter sets',r.complete_quarter_targets],['Usable history rows',r.rows_with_three_prior_games]].map(([l,v])=>`<div class="metric"><label>${l}</label><strong>${num(v)}</strong></div>`).join('');
-  $('#basketball-readiness-note').textContent=`Dataset prepared from ${num(r.dataset_rows)} finished games. Rows counted as usable have at least 3 earlier completed games for both teams. Features use only matches before each fixture to avoid future-data leakage. No model has been trained yet.`;
+  const ev=ds.evaluation||{};const evalText=ev.status==='evaluated'?`Chronological holdout test: ${num(ev.train_rows)} training rows, ${num(ev.test_rows)} test rows. Moneyline accuracy ${(Number(ev.moneyline?.accuracy||0)*100).toFixed(1)}%; full-game home points MAE ${ev.full_game_points?.home?.mae??'—'}.`:`Model evaluation: ${esc(ev.message||'Insufficient historical data for reliable evaluation.')}`;
+  $('#basketball-readiness-note').textContent=`Dataset prepared from ${num(r.dataset_rows)} finished games. Rows counted as usable have at least 3 earlier completed games for both teams. Features use only matches before each fixture to avoid future-data leakage. ${evalText}`;
  }catch(e){$('#basketball-readiness').innerHTML='<div class="empty">Dataset audit is temporarily unavailable.</div>'}
  const el=$('#basketball-fixtures');el.innerHTML='<div class="empty">Loading basketball fixtures…</div>';
  try{const d=await get('/api/fixtures?limit=20&sport=basketball');el.innerHTML=d.fixtures.length?d.fixtures.map(fixtureRow).join(''):'<div class="empty">No basketball fixtures have been ingested yet.</div>'}
