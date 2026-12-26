@@ -359,7 +359,7 @@ async function basketballHistoryHandler(sql, body, res) {
       sql`SELECT status,records_seen,records_inserted,records_updated,window_start,window_end,started_at,finished_at,error_message FROM public.ingestion_runs WHERE sport_id=${sportId} AND provider='sportapi' AND entity_type='basketball_fixtures' ORDER BY started_at DESC LIMIT 5`
     ]);
     const s=state[0]||null, dates=s?.metadata?.dates;
-    return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,scope:allowed,counts:counts[0],progress:s?{status:s.status,next_date:s.cursor_value,dates_total:Array.isArray(dates)?dates.length:null,dates_completed:Array.isArray(dates)&&s.cursor_value?dates.indexOf(s.cursor_value):null,last_success_at:s.last_success_at,metadata:{plan_id:s.metadata?.plan_id,season_windows:s.metadata?.season_windows?.length||0,day_requests:s.metadata?.day_requests||0,month_requests:s.metadata?.month_requests||0}}:null,recent_runs:runs});
+    return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,scope:allowed,counts:counts[0],progress:s?{status:s.status,next_date:s.cursor_value,dates_total:Array.isArray(dates)?dates.length:null,dates_completed:Array.isArray(dates)?(s.cursor_value==='COMPLETE'?dates.length:Math.max(0,dates.indexOf(s.cursor_value))):null,last_success_at:s.last_success_at,metadata:{plan_id:s.metadata?.plan_id,season_windows:s.metadata?.season_windows?.length||0,day_requests:s.metadata?.day_requests||0,month_requests:s.metadata?.month_requests||0}}:null,recent_runs:runs});
   }
   if (body.mode === 'basketball-history-plan') {
     try {
@@ -386,7 +386,7 @@ async function basketballHistoryHandler(sql, body, res) {
       if (p.missing.length) throw new Error('Historical season windows are missing for: '+p.missing.map(x=>x.name).join(', '));
       if (!p.dates.length) throw new Error('No historical basketball dates were returned.');
       dates=p.dates;
-      meta={...meta,dates,season_windows:p.windows,plan_id:'basketball-four-league-2022-v1',plan_created_at:new Date().toISOString(),day_requests:0,month_requests:0,day:today,month};
+      meta={...meta,dates,season_windows:p.windows,plan_id:'basketball-four-league-2022-v1',plan_created_at:new Date().toISOString(),day_requests:p.provider_requests,month_requests:p.provider_requests,day:today,month,rate_day:today,rate_month:month,daily_remaining:p.limits.at(-1)?.daily_remaining==null?null:Number(p.limits.at(-1).daily_remaining),monthly_remaining:p.limits.at(-1)?.monthly_remaining==null?null:Number(p.limits.at(-1).monthly_remaining)};
       await sql`UPDATE public.provider_sync_state SET metadata=${JSON.stringify(meta)}::jsonb WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`;
     }
     let index=lock[0].cursor_value?dates.indexOf(lock[0].cursor_value):0;
