@@ -203,7 +203,8 @@ async function basketballDataset(req, res, connection) {
       WHERE m.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1)`
     ]);
     const summary = summaryRows[0] || {};
-    const evaluation = trainBasketballModels(datasetRows);\n    const backtest = runBasketballBacktest(datasetRows);\n    const marketReadiness = marketReadinessRows[0] || { active_markets: 0, markets_with_lines: 0, odds_snapshots: 0 };
+    const evaluation = trainBasketballModels(datasetRows);
+    const backtest = runBasketballBacktest(datasetRows);\n    const marketReadiness = marketReadinessRows[0] || { active_markets: 0, markets_with_lines: 0, odds_snapshots: 0 };
     return res.status(200).json({
       ok: true, read_only: true, source: 'sportapi',
       summary: {
