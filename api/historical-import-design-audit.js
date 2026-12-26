@@ -466,7 +466,7 @@ export default async function handler(req, res) {
   try {
     const sql=neon(connection);
     if(['basketball-plan','basketball-status','basketball-run'].includes(body.mode)) return await basketballSyncHandler(sql,body,res);
-    if(['basketball-history-plan','basketball-history-status','basketball-history-run'].includes(body.mode)) return await basketballHistoryHandler(sql,body,res);
+    if(['basketball-history-probe','basketball-history-plan','basketball-history-status','basketball-history-run'].includes(body.mode)) return await basketballHistoryHandler(sql,body,res);
     if(body.mode==='basketball-catalogue') {
       const providerKey=process.env.SPORTAPI_KEY;
       if(!providerKey) return res.status(503).json({ok:false,error:'SportAPI key is not configured.'});
