@@ -19,7 +19,7 @@ export default async function handler(req, res) {
         (SELECT count(*)::int FROM public.model_versions) AS model_versions,
         (SELECT count(*)::int FROM public.prediction_results) AS settled_predictions`,
       sql`SELECT status, count(*)::int AS count FROM public.fixtures GROUP BY status ORDER BY status`,
-      sql`SELECT m.market_code, m.name, m.period_scope, m.selection_scope, m.is_active, s.code AS sport FROM public.markets m JOIN public.sports s ON s.id = m.sport_id ORDER BY s.code, m.period_scope, m.selection_scope, m.name`,
+      sql`SELECT m.id, m.market_code, m.name, m.period_scope, m.selection_scope, m.is_active, s.code AS sport FROM public.markets m JOIN public.sports s ON s.id = m.sport_id ORDER BY s.code, m.period_scope, m.selection_scope, m.name`,
       sql`SELECT provider, resource, status, last_success_at, last_attempt_at FROM public.provider_sync_state ORDER BY last_attempt_at DESC LIMIT 8`,
       sql`SELECT code AS sport,
         (SELECT count(*)::int FROM public.competitions c WHERE c.sport_id=s.id) AS competitions,
