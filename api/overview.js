@@ -8,7 +8,7 @@ export default async function handler(req, res) {
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
   try {
     const sql = neon(connection);
-    const [statsRows, fixtureRows, predictionRows, syncRows, sportRows] = await Promise.all([
+    const [statsRows, fixtureRows, predictionRows, syncRows, sportRows, basketballSummaryRows, basketballPeriodRows, basketballCompetitionRows, basketballTeamRows] = await Promise.all([
       sql`SELECT
         (SELECT count(*)::int FROM public.sports) AS sports,
         (SELECT count(*)::int FROM public.competitions) AS competitions,
@@ -26,7 +26,11 @@ export default async function handler(req, res) {
         (SELECT count(*)::int FROM public.teams t WHERE t.sport_id=s.id) AS teams,
         (SELECT count(*)::int FROM public.fixtures f WHERE f.sport_id=s.id) AS fixtures,
         (SELECT count(*)::int FROM public.predictions p JOIN public.fixtures f ON f.id=p.fixture_id WHERE f.sport_id=s.id AND p.published_at IS NOT NULL) AS published_predictions
-        FROM public.sports s ORDER BY code`
+        FROM public.sports s ORDER BY code`,
+      sql`SELECT count(*)::int AS period_scores, count(*) FILTER (WHERE p.is_final)::int AS completed_period_scores, count(DISTINCT p.fixture_id)::int AS fixtures_with_period_scores, count(*) FILTER (WHERE p.period_type='quarter')::int AS quarter_scores, count(*) FILTER (WHERE p.period_type='half')::int AS half_scores FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider='sportapi'`,
+      sql`SELECT period_type,period_number,count(*)::int AS score_rows,count(*) FILTER (WHERE is_final)::int AS completed_rows,round(avg(home_score+away_score)::numeric,1) AS avg_combined_points,round(avg(home_score)::numeric,1) AS avg_home_points,round(avg(away_score)::numeric,1) AS avg_away_points FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider='sportapi' GROUP BY period_type,period_number ORDER BY CASE period_type WHEN 'half' THEN 0 ELSE 1 END,period_number`,
+      sql`SELECT c.name AS competition,c.country,c.season,count(DISTINCT f.id)::int AS fixtures,count(DISTINCT f.id) FILTER (WHERE f.status='finished')::int AS finished_fixtures,count(DISTINCT p.fixture_id)::int AS fixtures_with_period_scores,count(p.id)::int AS period_scores FROM public.competitions c JOIN public.sports s ON s.id=c.sport_id LEFT JOIN public.fixtures f ON f.competition_id=c.id LEFT JOIN public.fixture_period_scores p ON p.fixture_id=f.id WHERE s.code='basketball' AND c.provider='sportapi' GROUP BY c.name,c.country,c.season ORDER BY c.season DESC,c.name`,
+      sql`WITH scored AS (SELECT f.id AS fixture_id,h.name AS team_name,p.period_type,p.home_score AS points_for,p.away_score AS points_against,p.is_final FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id JOIN public.teams h ON h.id=f.home_team_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider='sportapi' UNION ALL SELECT f.id,a.name,p.period_type,p.away_score,p.home_score,p.is_final FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id JOIN public.teams a ON a.id=f.away_team_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider='sportapi') SELECT team_name,count(DISTINCT fixture_id)::int AS games,count(*)::int AS completed_quarters,round(avg(points_for)::numeric,1) AS avg_points_for,round(avg(points_against)::numeric,1) AS avg_points_against,round(avg(points_for+points_against)::numeric,1) AS avg_total_points FROM scored WHERE period_type='quarter' AND is_final=true GROUP BY team_name HAVING count(*)>=4 ORDER BY avg_points_for DESC,completed_quarters DESC LIMIT 10`
     ]);
     const recent = await sql`
       SELECT f.id, f.scheduled_at, f.status, f.home_score, f.away_score,
@@ -38,7 +42,7 @@ export default async function handler(req, res) {
       LEFT JOIN public.competitions c ON c.id = f.competition_id
       LEFT JOIN public.sports s ON s.id = f.sport_id
       ORDER BY f.scheduled_at DESC LIMIT 12`;
-    return res.status(200).json({ ok: true, read_only: true, stats: statsRows[0], fixture_status: fixtureRows, markets: predictionRows, sync: syncRows, sport_stats: sportRows, recent_fixtures: recent });
+    return res.status(200).json({ ok: true, read_only: true, stats: statsRows[0], fixture_status: fixtureRows, markets: predictionRows, sync: syncRows, sport_stats: sportRows, recent_fixtures: recent, basketball_analytics: { summary: basketballSummaryRows[0], periods: basketballPeriodRows, competitions: basketballCompetitionRows, teams: basketballTeamRows } });
   } catch (error) {
     console.error('Edge XI overview query failed', error);
     return res.status(500).json({ ok: false, error: 'Database query failed' });
