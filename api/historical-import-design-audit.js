@@ -184,7 +184,7 @@ async function historicalImportHandler(req,res){
  return res.status(200).json({ok:true,complete,status,reason,requests,seen,inserted:ins,updated:upd,next_date:complete?null:st[0]?.cursor_value,daily_remaining:st[0]?.metadata?.daily_remaining??null,monthly_remaining:st[0]?.metadata?.monthly_remaining??null});
  }catch(e){
  if(run)try{await sql`UPDATE public.ingestion_runs SET status='failed',finished_at=now(),error_message=${String(e.message||e).slice(0,800)} WHERE id=${run}`}catch{}
- if(locked&&sport!==null)try{await sql`UPDATE public.provider_sync_state SET status='failed',metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||jsonb_build_object('last_error',${String(e.message||e).slice(0,800)}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`}catch{}
+ if(locked&&sport!==null)try{await sql`UPDATE public.provider_sync_state SET status='failed',metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||jsonb_build_object('last_error',${String(e.message||e).slice(0,800)}::text) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`}catch{}
  console.error('Edge XI historical import error',e);return res.status(500).json({ok:false,error:String(e.message||'Import failed').slice(0,800),requests});
  }
 }
@@ -445,7 +445,7 @@ async function basketballHistoryHandler(sql, body, res) {
       if (monthN>=monthlyCap || (remM!==null&&remM<=monthlyReserve)) {status='paused_budget';reason='monthly_budget';break;}
       const date=dates[index];
       const nextDay=dayN+1,nextMonth=monthN+1;
-      await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('day',${today},'month',${month},'day_requests',${nextDay},'month_requests',${nextMonth}) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`;
+      await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('day',${today}::text,'month',${month}::text,'day_requests',${nextDay}::int,'month_requests',${nextMonth}::int) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`;
       const fakeRes={statusCode:200,data:null,status(code){this.statusCode=code;return this;},json(data){this.data=data;return this;},setHeader(){}};
       await basketballSyncHandler(sql,{mode:'basketball-run',date,confirm:'START EDGE XI BASKETBALL SYNC'},fakeRes);
       const out=fakeRes.data||{};
@@ -454,7 +454,7 @@ async function basketballHistoryHandler(sql, body, res) {
       remD=out.rate_limits?.daily_remaining==null?null:Number(out.rate_limits.daily_remaining);
       remM=out.rate_limits?.monthly_remaining==null?null:Number(out.rate_limits.monthly_remaining);
       const next=index+1<dates.length?dates[index+1]:'COMPLETE';
-      await sql`UPDATE public.provider_sync_state SET cursor_value=${next},status='running',last_success_at=now(),metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('plan_id','basketball-four-league-2022-v1','last_date',${date},'day',${today},'month',${month},'day_requests',${dayN},'month_requests',${monthN},'rate_day',${today},'rate_month',${month},'daily_remaining',${remD},'monthly_remaining',${remM}) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`;
+      await sql`UPDATE public.provider_sync_state SET cursor_value=${next},status='running',last_success_at=now(),metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('plan_id','basketball-four-league-2022-v1','last_date',${date}::text,'day',${today}::text,'month',${month}::text,'day_requests',${dayN}::int,'month_requests',${monthN}::int,'rate_day',${today}::text,'rate_month',${month}::text,'daily_remaining',${remD}::numeric,'monthly_remaining',${remM}::numeric) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`;
       if (remD===null||remM===null) {status='paused_budget';reason='rate_headers_missing';index++;break;}
       if (remD<=dailyReserve||remM<=monthlyReserve) {status='paused_budget';reason='provider_reserve_reached';index++;break;}
       if (next==='COMPLETE') {status='success';reason='complete';index++;break;}
@@ -462,7 +462,7 @@ async function basketballHistoryHandler(sql, body, res) {
     const complete=index>=dates.length;
     if (complete) {status='success';reason='complete';}
     const next=complete?'COMPLETE':dates[index]||'COMPLETE';
-    await sql`UPDATE public.provider_sync_state SET cursor_value=${next},status=${status},last_attempt_at=now(),metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||jsonb_build_object('last_batch_reason',${reason}) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`;
+    await sql`UPDATE public.provider_sync_state SET cursor_value=${next},status=${status},last_attempt_at=now(),metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||jsonb_build_object('last_batch_reason',${reason}::text) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`;
     runLocked=false;
     return res.status(200).json({ok:true,read_only:false,database_writes:true,status,complete,reason,scope:allowed.map(x=>x.id),dates_total:dates.length,dates_completed:Math.min(index,dates.length),next_date:complete?null:dates[index],requests,fixtures_validated:seen,fixtures_inserted:inserted,fixtures_updated:updated,period_scores_upserted:periodScores,daily_remaining:remD,monthly_remaining:remM,batch_size:batchSize});
   } catch(e) {
