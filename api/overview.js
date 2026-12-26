@@ -86,8 +86,6 @@ export default async function handler(req, res) {
 }
 
 
-const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
-
 async function basketballDataset(req, res, connection) {
   Object.entries(headers).forEach(([key, value]) => res.setHeader(key, value));
   if (req.method !== 'GET') return res.status(405).json({ ok: false, error: 'GET required' });
