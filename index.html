@@ -84,7 +84,7 @@ async function loadBasketball(){
    return `<details class="market-group"><summary><b>${esc(g.label)}</b><span class="sub">${g.items.length} selections</span></summary><div class="marketlist">${cards}</div></details>`;
  }).join(''):'<div class="empty">No basketball markets are configured yet.</div>';
  try{
-  const ds=await get('/api/basketball-dataset?limit=2000'),r=ds.summary||{};
+  const ds=await get('/api/overview?dataset=basketball&limit=2000'),r=ds.summary||{};
   $('#basketball-readiness').innerHTML=[['Finished games',r.finished_fixtures],['Full-game targets',r.full_game_targets],['First-half targets',r.first_half_targets],['Second-half targets',r.second_half_targets],['Complete quarter sets',r.complete_quarter_targets],['Usable history rows',r.rows_with_three_prior_games]].map(([l,v])=>`<div class="metric"><label>${l}</label><strong>${num(v)}</strong></div>`).join('');
   $('#basketball-readiness-note').textContent=`Dataset prepared from ${num(r.dataset_rows)} finished games. Rows counted as usable have at least 3 earlier completed games for both teams. Features use only matches before each fixture to avoid future-data leakage. No model has been trained yet.`;
  }catch(e){$('#basketball-readiness').innerHTML='<div class="empty">Dataset audit is temporarily unavailable.</div>'}
