@@ -203,7 +203,7 @@ async function basketballDataset(req, res, connection) {
       ORDER BY g.scheduled_at ASC LIMIT ${limit}`,
       sql`SELECT
         count(*) FILTER (WHERE m.is_active)::int AS active_markets,
-        count(*) FILTER (WHERE m.is_active AND m.line IS NOT NULL)::int AS markets_with_lines,
+        count(DISTINCT m.id) FILTER (WHERE m.is_active AND (m.line IS NOT NULL OR EXISTS (SELECT 1 FROM public.odds_snapshots o WHERE o.market_id=m.id AND o.line IS NOT NULL)))::int AS markets_with_lines,
         (SELECT count(*)::int FROM public.odds_snapshots o JOIN public.fixtures f ON f.id=o.fixture_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1)) AS odds_snapshots
       FROM public.markets m
       WHERE m.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1)`,
