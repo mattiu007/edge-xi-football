@@ -8,7 +8,7 @@ export default async function handler(req, res) {
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
   try {
     const sql = neon(connection);
-    const [statsRows, fixtureRows, predictionRows, syncRows] = await Promise.all([
+    const [statsRows, fixtureRows, predictionRows, syncRows, sportRows] = await Promise.all([
       sql`SELECT
         (SELECT count(*)::int FROM public.sports) AS sports,
         (SELECT count(*)::int FROM public.competitions) AS competitions,
@@ -19,8 +19,14 @@ export default async function handler(req, res) {
         (SELECT count(*)::int FROM public.model_versions) AS model_versions,
         (SELECT count(*)::int FROM public.prediction_results) AS settled_predictions`,
       sql`SELECT status, count(*)::int AS count FROM public.fixtures GROUP BY status ORDER BY status`,
-      sql`SELECT market_code, name, period_scope, selection_scope, is_active FROM public.markets ORDER BY sport_id, market_code`,
-      sql`SELECT provider, resource, status, last_success_at, last_attempt_at FROM public.provider_sync_state ORDER BY last_attempt_at DESC LIMIT 8`
+      sql`SELECT m.market_code, m.name, m.period_scope, m.selection_scope, m.is_active, s.code AS sport FROM public.markets m JOIN public.sports s ON s.id = m.sport_id ORDER BY s.code, m.period_scope, m.selection_scope, m.name`,
+      sql`SELECT provider, resource, status, last_success_at, last_attempt_at FROM public.provider_sync_state ORDER BY last_attempt_at DESC LIMIT 8`,
+      sql`SELECT code AS sport,
+        (SELECT count(*)::int FROM public.competitions c WHERE c.sport_id=s.id) AS competitions,
+        (SELECT count(*)::int FROM public.teams t WHERE t.sport_id=s.id) AS teams,
+        (SELECT count(*)::int FROM public.fixtures f WHERE f.sport_id=s.id) AS fixtures,
+        (SELECT count(*)::int FROM public.predictions p WHERE p.sport_id=s.id AND p.published_at IS NOT NULL) AS published_predictions
+        FROM public.sports s ORDER BY code`
     ]);
     const recent = await sql`
       SELECT f.id, f.scheduled_at, f.status, f.home_score, f.away_score,
@@ -32,7 +38,7 @@ export default async function handler(req, res) {
       LEFT JOIN public.competitions c ON c.id = f.competition_id
       LEFT JOIN public.sports s ON s.id = f.sport_id
       ORDER BY f.scheduled_at DESC LIMIT 12`;
-    return res.status(200).json({ ok: true, read_only: true, stats: statsRows[0], fixture_status: fixtureRows, markets: predictionRows, sync: syncRows, recent_fixtures: recent });
+    return res.status(200).json({ ok: true, read_only: true, stats: statsRows[0], fixture_status: fixtureRows, markets: predictionRows, sync: syncRows, sport_stats: sportRows, recent_fixtures: recent });
   } catch (error) {
     console.error('Edge XI overview query failed', error);
     return res.status(500).json({ ok: false, error: 'Database query failed' });
