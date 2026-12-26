@@ -248,7 +248,7 @@ async function basketballSyncHandler(sql, body, res) {
   }
   const fixtures = games.filter(g=>g.id!=null&&g.home?.id!=null&&g.away?.id!=null&&g.home?.name&&g.away?.name&&g.start).map(g=>{
     const leagueId=String(g.league?.id ?? g.league_id),meta=allowed.get(leagueId);
-    return {event_id:String(g.id),league_id:leagueId,season:String(g.season||''),home_id:String(g.home.id),away_id:String(g.away.id),scheduled_at:String(g.start),status:String(g.status||'NS'),home_score:g.home.score!=null&&g.home.score!==''&&Number.isFinite(Number(g.home.score))?Number(g.home.score):null,away_score:g.away.score!=null&&g.away.score!==''&&Number.isFinite(Number(g.away.score))?Number(g.away.score):null,raw_data:g};
+    return {event_id:String(g.id),league_id:leagueId,season:String(g.season||''),home_id:String(g.home.id),away_id:String(g.away.id),scheduled_at:String(g.start),status:['FT','AOT','POST'].includes(String(g.status||'NS').toUpperCase())?'finished':String(g.status||'NS').toUpperCase()==='NS'?'scheduled':String(g.status||'NS').toUpperCase()==='CANC'?'cancelled':'live',home_score:g.home.score!=null&&g.home.score!==''&&Number.isFinite(Number(g.home.score))?Number(g.home.score):null,away_score:g.away.score!=null&&g.away.score!==''&&Number.isFinite(Number(g.away.score))?Number(g.away.score):null,raw_data:g};
   }).filter(g=>g.season);
   const scores=[];
   const finalStatuses=new Set(['FT','AOT','POST']);
@@ -256,7 +256,7 @@ async function basketballSyncHandler(sql, body, res) {
     const source=games.find(x=>String(x.id)===g.event_id);
     const hp=Array.isArray(source?.home?.periods)?source.home.periods:[];
     const ap=Array.isArray(source?.away?.periods)?source.away.periods:[];
-    const status=g.status.toUpperCase();
+    const status=String(source?.status||g.status).toUpperCase();
     const current=status.match(/^Q([1-4])$/)?Number(status[1]):0;
     for (let i=0;i<Math.min(4,Math.max(hp.length,ap.length));i++) {
       const h=hp[i],a=ap[i];
