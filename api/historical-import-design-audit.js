@@ -413,7 +413,7 @@ async function basketballHistoryHandler(sql, body, res) {
     return res.status(400).json({ok:false,error:'Historical basketball import requires the exact explicit confirmation phrase.'});
   const lockId=Date.now()+'-'+Math.random().toString(36).slice(2);
   const lock=await sql`INSERT INTO public.provider_sync_state(sport_id,provider,resource,cursor_value,status,metadata,last_attempt_at)
-    VALUES(${sportId},'sportapi',${resource},NULL,'running',jsonb_build_object('lease_id',${lockId},'lease_until',(now()+interval '5 minutes')::text),now())
+    VALUES(${sportId},'sportapi',${resource},NULL,'running',jsonb_build_object('lease_id',${lockId}::text,'lease_until',(now()+interval '5 minutes')::text),now())
     ON CONFLICT(sport_id,provider,resource) DO UPDATE SET status='running',last_attempt_at=now(),metadata=COALESCE(public.provider_sync_state.metadata,'{}'::jsonb)||jsonb_build_object('lease_id',${lockId},'lease_until',(now()+interval '5 minutes')::text)
     WHERE public.provider_sync_state.metadata->>'lease_until' IS NULL OR (public.provider_sync_state.metadata->>'lease_until')::timestamptz<now()
     RETURNING cursor_value,metadata`;
