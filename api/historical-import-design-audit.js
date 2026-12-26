@@ -315,7 +315,7 @@ async function basketballHistoryHandler(sql, body, res) {
   const sportId = sportRows[0].id;
   const resource = 'basketball_historical_fixtures';
   const confirmation = 'START EDGE XI BASKETBALL HISTORICAL IMPORT';
-  const batchSize = 5, dailyCap = 700, monthlyCap = 5000, dailyReserve = 200, monthlyReserve = 1000;
+  const batchSize = 1, dailyCap = 700, monthlyCap = 5000, dailyReserve = 200, monthlyReserve = 1000;
   const today = new Date().toISOString().slice(0,10);
   const month = today.slice(0,7);
   const floorDate = '2022-01-01';
