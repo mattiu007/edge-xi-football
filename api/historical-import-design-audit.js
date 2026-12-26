@@ -248,7 +248,7 @@ async function basketballSyncHandler(sql, body, res) {
   }
   const fixtures = games.filter(g=>g.id!=null&&g.home?.id!=null&&g.away?.id!=null&&g.home?.name&&g.away?.name&&g.start).map(g=>{
     const leagueId=String(g.league?.id ?? g.league_id),meta=allowed.get(leagueId);
-    return {event_id:String(g.id),league_id:leagueId,season:String(g.season||''),home_id:String(g.home.id),away_id:String(g.away.id),scheduled_at:String(g.start),status:String(g.status||'NS'),home_score:Number.isFinite(Number(g.home.score))?Number(g.home.score):null,away_score:Number.isFinite(Number(g.away.score))?Number(g.away.score):null,raw_data:g};
+    return {event_id:String(g.id),league_id:leagueId,season:String(g.season||''),home_id:String(g.home.id),away_id:String(g.away.id),scheduled_at:String(g.start),status:String(g.status||'NS'),home_score:g.home.score!=null&&g.home.score!==''&&Number.isFinite(Number(g.home.score))?Number(g.home.score):null,away_score:g.away.score!=null&&g.away.score!==''&&Number.isFinite(Number(g.away.score))?Number(g.away.score):null,raw_data:g};
   }).filter(g=>g.season);
   const scores=[];
   const finalStatuses=new Set(['FT','AOT','POST']);
@@ -261,7 +261,7 @@ async function basketballSyncHandler(sql, body, res) {
     for (let i=0;i<Math.min(4,Math.max(hp.length,ap.length));i++) {
       const h=hp[i],a=ap[i];
       if (h==null || a==null || !Number.isFinite(Number(h)) || !Number.isFinite(Number(a))) continue;
-      scores.push({event_id:g.event_id,period_type:'quarter',period_number:i+1,home_score:Number(h),away_score:Number(a),is_final:finalStatuses.has(status)||(current>i+1)||['Q4','OT','HT'].includes(status)});
+      scores.push({event_id:g.event_id,period_type:'quarter',period_number:i+1,home_score:Number(h),away_score:Number(a),is_final:finalStatuses.has(status)||(current>i+1)||status==='OT'||(status==='HT'&&i<2)});
     }
     if (hp.length>=2&&ap.length>=2&&hp[0]!=null&&hp[1]!=null&&ap[0]!=null&&ap[1]!=null) {
       scores.push({event_id:g.event_id,period_type:'half',period_number:1,home_score:Number(hp[0])+Number(hp[1]),away_score:Number(ap[0])+Number(ap[1]),is_final:finalStatuses.has(status)||['Q3','Q4','OT','HT'].includes(status)});
@@ -286,18 +286,18 @@ async function basketballSyncHandler(sql, body, res) {
         SELECT ${sportId},c.id,'sportapi',f.event_id,f.season,h.id,a.id,f.scheduled_at::timestamptz,f.status,f.home_score,f.away_score,f.raw_data
         FROM fi f JOIN cu c ON c.provider_competition_id=f.league_id AND c.season=f.season JOIN tu h ON h.provider_team_id=f.home_id JOIN tu a ON a.provider_team_id=f.away_id
         ON CONFLICT(sport_id,provider,provider_event_id) DO UPDATE SET competition_id=EXCLUDED.competition_id,season=EXCLUDED.season,home_team_id=EXCLUDED.home_team_id,away_team_id=EXCLUDED.away_team_id,scheduled_at=EXCLUDED.scheduled_at,status=EXCLUDED.status,home_score=EXCLUDED.home_score,away_score=EXCLUDED.away_score,raw_data=EXCLUDED.raw_data,updated_at=now()
-        RETURNING id,provider_event_id),
+        RETURNING id,provider_event_id,(xmax=0) AS inserted),
       si AS (SELECT * FROM jsonb_to_recordset(${JSON.stringify(scores)}::jsonb) AS x(event_id text,period_type text,period_number smallint,home_score numeric,away_score numeric,is_final boolean)),
       su AS (INSERT INTO public.fixture_period_scores(fixture_id,period_type,period_number,home_score,away_score,is_final,raw_data)
         SELECT fu.id,si.period_type,si.period_number,si.home_score,si.away_score,si.is_final,to_jsonb(si) FROM si JOIN fu ON fu.provider_event_id=si.event_id
         ON CONFLICT(fixture_id,period_type,period_number) DO UPDATE SET home_score=EXCLUDED.home_score,away_score=EXCLUDED.away_score,is_final=EXCLUDED.is_final,raw_data=EXCLUDED.raw_data
         RETURNING id)
-      SELECT (SELECT count(*)::int FROM fu) AS fixtures_upserted,(SELECT count(*)::int FROM su) AS period_scores_upserted`;
-    await sql`UPDATE public.ingestion_runs SET status='success',records_seen=${fixtures.length},records_inserted=${Number(result[0]?.fixtures_upserted||0)},records_updated=0,finished_at=now() WHERE id=${runId}`;
+      SELECT (SELECT count(*)::int FROM fu) AS fixtures_upserted,(SELECT count(*) FILTER(WHERE inserted)::int FROM fu) AS fixtures_inserted,(SELECT count(*) FILTER(WHERE NOT inserted)::int FROM fu) AS fixtures_updated,(SELECT count(*)::int FROM su) AS period_scores_upserted`;
+    await sql`UPDATE public.ingestion_runs SET status='success',records_seen=${fixtures.length},records_inserted=${Number(result[0]?.fixtures_inserted||0)},records_updated=${Number(result[0]?.fixtures_updated||0)},finished_at=now() WHERE id=${runId}`;
     await sql`INSERT INTO public.provider_sync_state(sport_id,provider,resource,cursor_value,status,last_success_at,last_attempt_at,metadata)
       VALUES(${sportId},'sportapi','basketball_fixtures_by_date',${date},'success',now(),now(),jsonb_build_object('last_provider_requests',1,'fixtures_upserted',${Number(result[0]?.fixtures_upserted||0)},'period_scores_upserted',${Number(result[0]?.period_scores_upserted||0)},'daily_remaining',${response.headers.get('x-ratelimit-remaining')},'monthly_remaining',${response.headers.get('x-ratelimit-month-remaining')}))
       ON CONFLICT(sport_id,provider,resource) DO UPDATE SET cursor_value=EXCLUDED.cursor_value,status='success',last_success_at=now(),last_attempt_at=now(),metadata=COALESCE(public.provider_sync_state.metadata,'{}'::jsonb)||EXCLUDED.metadata`;
-    return res.status(200).json({ok:true,read_only:false,database_writes:true,date,scope:[...allowed.keys()],provider_requests:1,eligible_games:games.length,fixtures_validated:fixtures.length,fixtures_upserted:Number(result[0]?.fixtures_upserted||0),period_scores_upserted:Number(result[0]?.period_scores_upserted||0),rate_limits:preview.rate_limits,ingestion_run_id:runId});
+    return res.status(200).json({ok:true,read_only:false,database_writes:true,date,scope:[...allowed.keys()],provider_requests:1,eligible_games:games.length,fixtures_validated:fixtures.length,fixtures_upserted:Number(result[0]?.fixtures_upserted||0),fixtures_inserted:Number(result[0]?.fixtures_inserted||0),fixtures_updated:Number(result[0]?.fixtures_updated||0),period_scores_upserted:Number(result[0]?.period_scores_upserted||0),rate_limits:preview.rate_limits,ingestion_run_id:runId});
   } catch(error) {
     await sql`UPDATE public.ingestion_runs SET status='failed',finished_at=now(),error_message=${String(error.message||error).slice(0,800)} WHERE id=${runId}`;
     throw error;
