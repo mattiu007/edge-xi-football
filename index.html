@@ -26,6 +26,10 @@
 <div id="basketball-markets"><div class="empty">Loading market configuration…</div></div>
 <p class="notice">Markets are configured, not yet validated for publishing. Performance appears only after real predictions are settled.</p>
 </div>
+<details class="panel"><summary><b>Model data readiness</b><span class="sub">Training dataset quality</span></summary>
+<div class="grid" id="basketball-readiness" style="margin-top:12px"><div class="empty">Loading dataset audit…</div></div>
+<p class="notice" id="basketball-readiness-note">Read-only preparation. No model is trained and no predictions are published from this dataset yet.</p>
+</details>
 <details class="panel"><summary><b>Scoring by period</b><span class="sub"> Imported score averages and completed periods</span></summary>
 <div class="grid" id="basketball-data-metrics" style="margin-top:12px"></div>
 <div class="tablewrap"><table class="data-table"><thead><tr><th>Period</th><th>Records</th><th>Completed</th><th>Avg home</th><th>Avg away</th><th>Avg combined</th></tr></thead><tbody id="basketball-periods"><tr><td colspan="6" class="muted">Loading period statistics…</td></tr></tbody></table></div>
@@ -79,6 +83,11 @@ async function loadBasketball(){
    }).join('');
    return `<details class="market-group"><summary><b>${esc(g.label)}</b><span class="sub">${g.items.length} selections</span></summary><div class="marketlist">${cards}</div></details>`;
  }).join(''):'<div class="empty">No basketball markets are configured yet.</div>';
+ try{
+  const ds=await get('/api/basketball-dataset?limit=2000'),r=ds.summary||{};
+  $('#basketball-readiness').innerHTML=[['Finished games',r.finished_fixtures],['Full-game targets',r.full_game_targets],['First-half targets',r.first_half_targets],['Second-half targets',r.second_half_targets],['Complete quarter sets',r.complete_quarter_targets],['Usable history rows',r.rows_with_three_prior_games]].map(([l,v])=>`<div class="metric"><label>${l}</label><strong>${num(v)}</strong></div>`).join('');
+  $('#basketball-readiness-note').textContent=`Dataset prepared from ${num(r.dataset_rows)} finished games. Rows counted as usable have at least 3 earlier completed games for both teams. Features use only matches before each fixture to avoid future-data leakage. No model has been trained yet.`;
+ }catch(e){$('#basketball-readiness').innerHTML='<div class="empty">Dataset audit is temporarily unavailable.</div>'}
  const el=$('#basketball-fixtures');el.innerHTML='<div class="empty">Loading basketball fixtures…</div>';
  try{const d=await get('/api/fixtures?limit=20&sport=basketball');el.innerHTML=d.fixtures.length?d.fixtures.map(fixtureRow).join(''):'<div class="empty">No basketball fixtures have been ingested yet.</div>'}
  catch(e){el.innerHTML='<div class="empty">Basketball fixtures could not be loaded.</div>'}
