@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { trainBasketballModels, runBasketballBacktest } from '../lib/basketball-models.js';
+import { assessModelRegistry } from '../lib/model-governance.js';
 
 const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
 export default async function handler(req, res) {
@@ -11,7 +12,7 @@ export default async function handler(req, res) {
   if (req.query?.dataset === 'basketball-readiness') return basketballReadinessDataset(req, res, connection);
   try {
     const sql = neon(connection);
-    const [statsRows, fixtureRows, predictionRows, syncRows, sportRows, basketballSummaryRows, basketballPeriodRows, basketballCompetitionRows, basketballTeamRows, basketballMarketStatsRows] = await Promise.all([
+    const [statsRows, fixtureRows, predictionRows, syncRows, sportRows, basketballSummaryRows, basketballPeriodRows, basketballCompetitionRows, basketballTeamRows, basketballMarketStatsRows, modelVersionRows] = await Promise.all([
       sql`SELECT
         (SELECT count(*)::int FROM public.sports) AS sports,
         (SELECT count(*)::int FROM public.competitions) AS competitions,
@@ -67,7 +68,12 @@ export default async function handler(req, res) {
       LEFT JOIN public.prediction_results pr ON pr.prediction_id=p.id
       WHERE s.code='basketball' AND m.is_active=true
       GROUP BY m.id,m.market_code,m.period_scope,m.selection_scope
-      ORDER BY m.market_code,m.period_scope,m.selection_scope`
+      ORDER BY m.market_code,m.period_scope,m.selection_scope`,
+      sql`SELECT s.code AS sport, m.model_name, m.version, m.parameters, m.evaluation_metrics,
+        m.training_window_start, m.training_window_end, m.trained_at, m.is_active
+      FROM public.model_versions m
+      JOIN public.sports s ON s.id=m.sport_id
+      ORDER BY s.code, m.model_name, m.version`
     ]);
     const recent = await sql`
       SELECT f.id, f.scheduled_at, f.status, f.home_score, f.away_score,
@@ -79,7 +85,8 @@ export default async function handler(req, res) {
       LEFT JOIN public.competitions c ON c.id = f.competition_id
       LEFT JOIN public.sports s ON s.id = f.sport_id
       ORDER BY f.scheduled_at DESC LIMIT 12`;
-    return res.status(200).json({ ok: true, read_only: true, stats: statsRows[0], fixture_status: fixtureRows, markets: predictionRows, sync: syncRows, sport_stats: sportRows, recent_fixtures: recent, basketball_analytics: { summary: basketballSummaryRows[0], periods: basketballPeriodRows, competitions: basketballCompetitionRows, teams: basketballTeamRows, market_stats: basketballMarketStatsRows } });
+    const modelGovernance = assessModelRegistry(modelVersionRows);
+    return res.status(200).json({ ok: true, read_only: true, stats: statsRows[0], fixture_status: fixtureRows, markets: predictionRows, sync: syncRows, sport_stats: sportRows, recent_fixtures: recent, model_governance: modelGovernance, basketball_analytics: { summary: basketballSummaryRows[0], periods: basketballPeriodRows, competitions: basketballCompetitionRows, teams: basketballTeamRows, market_stats: basketballMarketStatsRows } });
   } catch (error) {
     console.error('Edge XI overview query failed', error);
     return res.status(500).json({ ok: false, error: 'Database query failed' });
