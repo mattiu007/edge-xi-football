@@ -355,44 +355,43 @@ async function basketballHistoryHandler(sql, body, res) {
   if (body.mode === 'basketball-history-probe') {
     const key=process.env.SPORTAPI_KEY;
     if (!key) return res.status(503).json({ok:false,error:'SportAPI key is not configured.'});
-    const checks=[
-      {date:'2023-01-15',filter:null,label:'historical_unfiltered'},
-      {date:'2023-01-15',filter:'1',label:'historical_nba_id'},
-      {date:'2023-01-15',filter:'nba',label:'historical_nba_slug'},
-      {date:'2023-01-15',filter:'6,13,14',label:'historical_target_ids'},
-      {date:'2023-01-15',filter:'nbl,euroleague,eurocup',label:'historical_target_slugs'},
-      {date:'2026-12-23',filter:null,label:'recent_unfiltered_control'},
-      {date:'2026-12-23',filter:'1',label:'recent_nba_id_control'}
-    ];
+    // The date endpoint has now been verified with NBA historical fixtures.
+    // Check the league-games endpoint with NO season filter: docs say this defaults to all seasons.
+    const checks=allowed.map(league=>({...league,label:league.name.toLowerCase().replace(/[^a-z0-9]+/g,'_')}));
     const results=[];
-    for (const check of checks) {
-      const query=check.filter?'?league='+encodeURIComponent(check.filter):'';
-      const response=await fetch('https://sportapi.ai/api/basketball/games/date/'+check.date+query,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
+    for (const league of checks) {
+      const url='https://sportapi.ai/api/basketball/leagues/'+league.id+'/games?status=finished&limit=200';
+      const response=await fetch(url,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(20000)});
       const raw=await response.text(); let payload;
-      try { payload=JSON.parse(raw); } catch { results.push({label:check.label,date:check.date,filter:check.filter,http_status:response.status,state:'invalid_json'}); continue; }
+      try { payload=JSON.parse(raw); } catch { results.push({league:league.name,league_id:league.id,http_status:response.status,state:'invalid_json'}); continue; }
       const games=Array.isArray(payload.data)?payload.data:[];
-      const counts={};
+      const bySeason={};
       for (const game of games) {
-        const league=game.league||{};
-        const id=String(league.id??game.league_id??'unknown');
-        const name=String(league.name||id);
-        const key=name+' ('+id+')';
-        counts[key]=(counts[key]||0)+1;
+        const season=String(game.season||'unknown');
+        if (!bySeason[season]) bySeason[season]={games:0,first_game:null,last_game:null};
+        const row=bySeason[season]; row.games++;
+        const date=String(game.start||'').slice(0,10);
+        if (date && (!row.first_game || date<row.first_game)) row.first_game=date;
+        if (date && (!row.last_game || date>row.last_game)) row.last_game=date;
       }
+      const sorted=[...games].sort((a,b)=>String(a.start||'').localeCompare(String(b.start||'')));
+      const catalogueSeasons=Array.isArray(payload.league?.seasons)?payload.league.seasons.map(s=>({season:s.season,games:s.games,played:s.played,first_game:s.first_game,last_game:s.last_game})):null;
       results.push({
-        label:check.label,date:check.date,filter:check.filter,
-        http_status:response.status,state:!response.ok?'http_error':payload.success===false?'provider_error':'checked',
+        league:league.name,league_id:league.id,http_status:response.status,
+        state:!response.ok?'http_error':payload.success===false?'provider_error':'checked',
         provider_count:payload.count??null,returned_games:games.length,
-        league_counts:counts,
-        samples:games.slice(0,3).map(g=>({id:g.id,league_id:g.league?.id??g.league_id??null,league:g.league?.name||null,season:g.season||null,start:g.start||null,status:g.status||null}))
+        season_count:Object.keys(bySeason).length,season_counts:bySeason,
+        catalogue_seasons:catalogueSeasons,
+        oldest_returned_game:sorted[0]?{id:sorted[0].id,season:sorted[0].season,start:sorted[0].start,home:sorted[0].home?.name||null,away:sorted[0].away?.name||null}:null,
+        newest_returned_game:sorted.at(-1)?{id:sorted.at(-1).id,season:sorted.at(-1).season,start:sorted.at(-1).start,home:sorted.at(-1).home?.name||null,away:sorted.at(-1).away?.name||null}:null
       });
     }
     return res.status(200).json({
       ok:true,read_only:true,database_writes:0,provider_requests:checks.length,
-      method:'GET /api/basketball/games/date/{date} with historical and recent controls',
-      purpose:'Compare historical endpoint availability, unfiltered results, and league ID versus slug filters.',
+      method:'GET /api/basketball/leagues/{league}/games?status=finished&limit=200 (season omitted)',
+      purpose:'Inspect the provider’s default all-seasons result window and compare historical coverage across NBA, NBL Australia, EuroLeague and EuroCup.',
       results,
-      note:'Diagnostic only. No database writes or imports. A successful empty response is not proof that a league has no historical games.'
+      note:'No season parameter is sent. The provider documents this endpoint as all seasons by default. A 200-game cap may still truncate older records; compare oldest returned dates with catalogue season metadata. No database writes or imports.'
     });
   }
   if (body.mode === 'basketball-history-status') {
