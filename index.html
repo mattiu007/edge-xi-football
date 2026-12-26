@@ -121,7 +121,7 @@ async function loadBasketballReadiness(){
  const note=$('#basketball-diagnostics-note'),metrics=$('#basketball-diagnostics-metrics'),coverage=$('#basketball-diagnostics-coverage'),marketRows=$('#basketball-diagnostics-markets');
  note.textContent='Loading read-only diagnostics from the Preview database…';
  try{
-  const d=await get('/api/basketball-readiness'),s=d.summary||{};
+  const d=await get('/api/overview?dataset=basketball-readiness'),s=d.summary||{};
   metrics.innerHTML=[
    ['Finished games',s.finished_games],
    ['Complete quarter sets',s.complete_quarter_games],
