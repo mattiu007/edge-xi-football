@@ -25,7 +25,7 @@ export default async function handler(req, res) {
         (SELECT count(*)::int FROM public.competitions c WHERE c.sport_id=s.id) AS competitions,
         (SELECT count(*)::int FROM public.teams t WHERE t.sport_id=s.id) AS teams,
         (SELECT count(*)::int FROM public.fixtures f WHERE f.sport_id=s.id) AS fixtures,
-        (SELECT count(*)::int FROM public.predictions p WHERE p.sport_id=s.id AND p.published_at IS NOT NULL) AS published_predictions
+        (SELECT count(*)::int FROM public.predictions p JOIN public.fixtures f ON f.id=p.fixture_id WHERE f.sport_id=s.id AND p.published_at IS NOT NULL) AS published_predictions
         FROM public.sports s ORDER BY code`
     ]);
     const recent = await sql`
