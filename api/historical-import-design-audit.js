@@ -467,7 +467,7 @@ async function basketballHistoryHandler(sql, body, res) {
     return res.status(200).json({ok:true,read_only:false,database_writes:true,status,complete,reason,scope:allowed.map(x=>x.id),dates_total:dates.length,dates_completed:Math.min(index,dates.length),next_date:complete?null:dates[index],requests,fixtures_validated:seen,fixtures_inserted:inserted,fixtures_updated:updated,period_scores_upserted:periodScores,daily_remaining:remD,monthly_remaining:remM,batch_size:batchSize});
   } catch(e) {
     if (runLocked) {
-      try { await sql`UPDATE public.provider_sync_state SET status='failed',last_attempt_at=now(),metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||jsonb_build_object('last_error',${String(e.message||e).slice(0,800)}) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`; } catch {}
+      try { await sql`UPDATE public.provider_sync_state SET status='failed',last_attempt_at=now(),metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||jsonb_build_object('last_error',${String(e.message||e).slice(0,800)}::text) WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`; } catch {}
     }
     console.error('Edge XI basketball historical import failed',e);
     return res.status(500).json({ok:false,error:String(e.message||'Basketball historical import failed').slice(0,800)});
