@@ -3,7 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": {"dev": "vercel dev", "build": "node -e \"console.log('Vercel functions project')\""},
-  "dependencies": {"@neondatabase/serverless": "^1.0.2"},
-  "engines": {"node": ">=20"}
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "node -e \"console.log('Vercel functions project')\"",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }
