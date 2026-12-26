@@ -30,7 +30,7 @@ const validModel = () => ({
     train_rows: 160,
     test_rows: 40,
     baseline_improved: true,
-    odds_evaluation_required: false,
+    market_evaluation: { status: 'passed', samples: 40, roi_units: 2.1 },
     calibration: { status: 'passed', samples: 40, brier_score: 0.18, log_loss: 0.52 }
   }
 });
