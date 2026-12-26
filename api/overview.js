@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { trainBasketballModels, runBasketballBacktest } from '../lib/basketball-models.js';
 import { assessModelRegistry } from '../lib/model-governance.js';
+import { buildBasketballGovernanceReport } from '../lib/basketball-governance.js';
 
 const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
 export default async function handler(req, res) {
@@ -210,6 +211,7 @@ async function basketballDataset(req, res, connection) {
     const evaluation = trainBasketballModels(datasetRows);
     const backtest = runBasketballBacktest(datasetRows);
     const marketReadiness = marketReadinessRows[0] || { active_markets: 0, markets_with_lines: 0, odds_snapshots: 0 };
+    const governanceReport = buildBasketballGovernanceReport({ backtest, datasetRows, marketReadiness });
     return res.status(200).json({
       ok: true, read_only: true, source: 'sportapi',
       summary: {
@@ -222,6 +224,7 @@ async function basketballDataset(req, res, connection) {
       target_columns: ['target_moneyline','target_home_full_game','target_away_full_game','target_combined_full_game','target_home_first_half','target_away_first_half','target_home_second_half','target_away_second_half','target_home_q1','target_away_q1','target_home_q2','target_away_q2','target_home_q3','target_away_q3','target_home_q4','target_away_q4'],
       evaluation,
       backtest,
+      governance: governanceReport,
       market_readiness: marketReadiness,
       rows: datasetRows
     });
