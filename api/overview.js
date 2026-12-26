@@ -86,8 +86,6 @@ export default async function handler(req, res) {
 }
 
 
-import { neon } from '@neondatabase/serverless';
-
 const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
 
 async function basketballDataset(req, res, connection) {
