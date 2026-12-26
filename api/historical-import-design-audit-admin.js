@@ -20,7 +20,7 @@ export default function handler(req,res){
 <button id="basketballRun" type="button">Sync selected date</button>
 <pre id="basketballSyncOutput">Not started. No basketball fixtures or scores have been imported.</pre></div>
 <div class="panel"><h2>Basketball historical backfill</h2>
-<p class="muted">Historical results from 2022 onward for NBA, NBL Australia, EuroLeague and EuroCup only. Plan and progress checks are read-only. Each server batch processes up to five dates and resumes automatically from its saved cursor. Writes only to the Preview database.</p>
+<p class="muted">Historical results from 2022 onward for NBA, NBL Australia, EuroLeague and EuroCup only. Plan and progress checks are read-only. Each server request processes one date to stay within serverless execution limits; this page can run up to five separate one-date requests per click and resumes from the saved cursor. Writes only to the Preview database.</p>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="basketballHistoryProbe" type="button">Probe missing seasons (read-only)</button><button id="basketballHistoryPlan" type="button">Build historical plan</button><button id="basketballHistoryStatus" type="button">Check backfill progress</button></div>
 <p><label for="basketballHistoryConfirm">To authorize historical writes, type exactly: START EDGE XI BASKETBALL HISTORICAL IMPORT</label><br><input id="basketballHistoryConfirm" autocomplete="off" placeholder="Exact confirmation phrase"></p>
 <button id="basketballHistoryRun" type="button">Start / continue basketball backfill</button>
