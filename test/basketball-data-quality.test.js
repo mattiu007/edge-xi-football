@@ -40,3 +40,16 @@ test('handles an empty Preview database without inventing coverage', () => {
   assert.equal(report.summary.quarter_score_coverage_pct, 0);
   assert.ok(report.gates.every(gate => gate.status === 'blocked'));
 });
+
+test('does not mistake moneyline odds for points-over odds coverage', () => {
+  const report = buildBasketballDataQualityReport({
+    summary: { finished_games: 40, complete_quarter_games: 40, feature_ready_games: 38,
+      active_markets: 23, markets_with_lines: 23, odds_snapshots: 500, odds_with_lines: 500 },
+    markets: [
+      { market_code: 'moneyline', active_markets: 2, markets_with_lines: 2, odds_snapshots: 500, odds_with_lines: 500 },
+      { market_code: 'points_over', active_markets: 21, markets_with_lines: 21, odds_snapshots: 0, odds_with_lines: 0 }
+    ]
+  });
+  assert.equal(report.gates.find(x => x.key === 'historical_points_over_odds').status, 'blocked');
+  assert.equal(report.summary.points_over_odds_snapshots, 0);
+});
