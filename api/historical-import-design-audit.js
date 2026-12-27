@@ -143,9 +143,9 @@ async function historicalImportHandler(req,res){
  const sr=await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;if(!sr.length)return res.status(409).json({ok:false,error:'Football sport missing'});sport=sr[0].id;
  const leaseId=Date.now()+'-'+Math.random().toString(36).slice(2);
  const lock=await sql`INSERT INTO public.provider_sync_state(sport_id,provider,resource,cursor_value,status,metadata,last_attempt_at)
- VALUES(${sport},${P},${R},NULL,'running',jsonb_build_object('lease_id',${leaseId},'lease_until',(now()+interval '5 minutes')::text,'plan_id',${PLAN}),now())
+ VALUES(${sport},${P},${R},NULL,'running',jsonb_build_object('lease_id',CAST(${leaseId} AS text),'lease_until',(now()+interval '5 minutes')::text,'plan_id',${PLAN}),now())
  ON CONFLICT(sport_id,provider,resource) DO UPDATE SET status='running',last_attempt_at=now(),
- metadata=COALESCE(public.provider_sync_state.metadata,'{}'::jsonb)||jsonb_build_object('lease_id',${leaseId},'lease_until',(now()+interval '5 minutes')::text)
+ metadata=COALESCE(public.provider_sync_state.metadata,'{}'::jsonb)||jsonb_build_object('lease_id',CAST(${leaseId} AS text),'lease_until',(now()+interval '5 minutes')::text)
  WHERE public.provider_sync_state.metadata->>'lease_until' IS NULL OR (public.provider_sync_state.metadata->>'lease_until')::timestamptz<now()
  RETURNING cursor_value,metadata`;
  if(!lock.length)return res.status(409).json({ok:false,error:'Another import batch is running'});locked=true;
