@@ -370,7 +370,7 @@ async function basketballHistoryHandler(sql, body, res) {
     const results=[];
     for (const league of checks) {
       const url='https://sportapi.ai/api/basketball/leagues/'+league.id+'/games?status=finished&limit=200';
-      const response=await fetch(url,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(20000)});
+      const response=await fetch(url,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(45000)});
       const raw=await response.text(); let payload;
       try { payload=JSON.parse(raw); } catch { results.push({league:league.name,league_id:league.id,http_status:response.status,state:'invalid_json'}); continue; }
       const games=Array.isArray(payload.data)?payload.data:[];
@@ -1004,12 +1004,14 @@ export default async function handler(req, res) {
         {id:255,name:'USL Championship',country:'USA'},
         {id:1168,name:'FIFA Intercontinental Cup',country:'World'}
       ];
-      const catalogueWhere=targetLeagues.map(league=>'"af_league_id"='+league.id).join(' OR ');
+      const focusIds=String(req.query?.focus||'').split(',').map(value=>Number(value)).filter(value=>Number.isInteger(value)&&value>0);
+      const selectedLeagues=focusIds.length?targetLeagues.filter(league=>focusIds.includes(league.id)):targetLeagues;
+      const catalogueWhere=selectedLeagues.map(league=>'"af_league_id"='+league.id).join(' OR ');
       const catalogue=await fetchJson('/filter?dataset='+encodeURIComponent(dataset)+'&config=league_catalogue&split=train&where='+encodeURIComponent(catalogueWhere)+'&offset=0&length=100');
       const catalogueRows=(catalogue.rows||[]).map(item=>item.row||item);
       const coverage=[];
-      for(let i=0;i<targetLeagues.length;i+=5) {
-        const chunk=targetLeagues.slice(i,i+5);
+      for(let i=0;i<selectedLeagues.length;i+=5) {
+        const chunk=selectedLeagues.slice(i,i+5);
         const result=await Promise.all(chunk.map(async target=>{
           const source=catalogueRows.find(row=>Number(row.af_league_id)===target.id)||null;
           if(!source||!source.in_dataset||source.dataset_league_id==null) return {...target,source_found:Boolean(source),in_dataset:Boolean(source?.in_dataset),history_status:source?.history_status||'not_in_dataset',dataset_league_id:source?.dataset_league_id??null,fixture_rows_2022_2025:0};
@@ -1034,7 +1036,7 @@ export default async function handler(req, res) {
         licence:'CC BY 4.0',
         source_description:'The exact Hugging Face source used by SportyBet_Agent_v2.ipynb. It combines API-Football and football-data.co.uk snapshots, reconciled by canonical match identity.',
         dataset_summary:{configs:['fixtures','teams','leagues','league_catalogue','match_stats','odds','xg_training','fixture_lineups','fixture_players','fixture_players_stats_flat'],format:'Parquet',full_dataset_size_mb:219},
-        approved_competition_coverage:{target_count:targetLeagues.length,found_in_dataset:catalogueCovered.length,with_played_fixtures_2022_2025:fixtureCovered.length,played_fixture_rows_2022_2025:fixtureCovered.reduce((sum,row)=>sum+row.fixture_rows_2022_2025,0),leagues:coverage},
+        approved_competition_coverage:{target_count:selectedLeagues.length,found_in_dataset:catalogueCovered.length,with_played_fixtures_2022_2025:fixtureCovered.length,played_fixture_rows_2022_2025:fixtureCovered.reduce((sum,row)=>sum+row.fixture_rows_2022_2025,0),leagues:coverage},
         tables:[],
         notes:[
           'Historical tables are downloadable directly without using Edge XI SportAPI credentials or quota.',
