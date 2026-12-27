@@ -988,9 +988,16 @@ export default async function handler(req, res) {
         readHfParquetRows(teamsFile.file,['id','name','api_football_id','fd_name'],0,5),
         readHfParquetRows(catalogueFile.file,['af_league_id','af_name','af_country','in_dataset','dataset_league_id','history_status'],0,5)
       ]);
+      const clean=value=>{
+        if(typeof value==='bigint') return Number(value);
+        if(value instanceof Date) return value.toISOString();
+        if(Array.isArray(value)) return value.map(clean);
+        if(value&&typeof value==='object') return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,clean(item)]));
+        return value;
+      };
       return res.status(200).json({ok:true,read_only:true,database_writes:0,sportapi_requests:0,
         source:'eatpizzanot/soccer-dataset',parquet_reader:'hyparquet',
-        samples:{fixtures,teams,league_catalogue:catalogue}});
+        samples:clean({fixtures,teams,league_catalogue:catalogue})});
     } catch(error) {
       return res.status(502).json({ok:false,read_only:true,database_writes:0,sportapi_requests:0,error:String(error.message||error).slice(0,1000)});
     }
