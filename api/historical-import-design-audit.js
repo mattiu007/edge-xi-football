@@ -969,7 +969,6 @@ async function basketballSeasonImportHandler(sql, sportId, body, res) {
   }
 }
 
-export default handler;
 
 
 export default async function handler(req, res) {
