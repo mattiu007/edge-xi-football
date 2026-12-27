@@ -449,7 +449,7 @@ async function handler(req, res) {
     return res.status(200).json({
       ok: true, read_only: false, database_writes: true, complete: allPassed,
       status, reason: lastTeamForSeason ? (seasonChecks.at(-1)?.reason || 'season_checked') : 'team_schedule_saved',
-      provider_requests: 1, team: { id: job.team.id, name: job.team.name },
+      provider_requests: providerRequests, team: { id: job.team.id, name: job.team.name },
       league: job.league_name, season: job.season,
       response_rows: normalized.response_rows, finished_fixtures_in_response: normalized.finished_rows,
       fixtures_seen: saved.seen, fixtures_inserted: saved.inserted, fixtures_updated: saved.updated,
