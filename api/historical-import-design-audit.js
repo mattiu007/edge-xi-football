@@ -496,12 +496,12 @@ const LEAGUES = [
   { id: '14', name: 'EuroCup', country: 'Europe' }
 ];
 const PROVIDER = 'sportapi';
-const BASKETBALL_SEASON_BASKETBALL_SEASON_RESOURCE = 'basketball_historical_team_seasons_v1';
-const BASKETBALL_SEASON_BASKETBALL_SEASON_PLAN_ID = 'basketball-team-season-2022-v1';
+const BASKETBALL_SEASON_RESOURCE = 'basketball_historical_team_seasons_v1';
+const BASKETBALL_SEASON_PLAN_ID = 'basketball-team-season-2022-v1';
 const BASKETBALL_SEASON_CONFIRM = 'START EDGE XI BASKETBALL SEASON IMPORT';
 const BATCH_SIZE = 1;
-const BASKETBALL_BASKETBALL_DAILY_RESERVE = 5;
-const BASKETBALL_BASKETBALL_MONTHLY_RESERVE = 100;
+const BASKETBALL_DAILY_RESERVE = 5;
+const BASKETBALL_MONTHLY_RESERVE = 100;
 const FINAL_STATUSES = new Set(['FT', 'AOT', 'POST']);
 
 const isoDay = value => String(value || '').slice(0, 10);
@@ -719,7 +719,7 @@ async function checkSeasonInDatabase(sql, sportId, season) {
   })));
 }
 
-async function basketballSeasonImportHandler(sql, body, res) {
+async function basketballSeasonImportHandler(sql, sportId, body, res) {
     if (body.mode === 'status') {
     const [state, counts] = await Promise.all([
       sql`SELECT cursor_value,status,last_success_at,last_attempt_at,metadata
@@ -965,7 +965,7 @@ export default async function handler(req, res) {
       const sportRows = await sql`SELECT id FROM public.sports WHERE code='basketball' LIMIT 1`;
       if (!sportRows.length) return res.status(409).json({ok:false,error:'Basketball sport is not configured.'});
       const mode = body.mode.slice('basketball-season-'.length);
-      return await basketballSeasonImportHandler(sql, {...body, mode}, res);
+      return await basketballSeasonImportHandler(sql, sportRows[0].id, {...body, mode}, res);
     }
     if(['basketball-plan','basketball-status','basketball-run'].includes(body.mode)) return await basketballSyncHandler(sql,body,res);
     if(['basketball-history-probe','basketball-history-plan','basketball-history-status','basketball-history-run'].includes(body.mode)) return await basketballHistoryHandler(sql,body,res);
