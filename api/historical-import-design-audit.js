@@ -988,21 +988,21 @@ export default async function handler(req, res) {
     };
     try {
       const targetLeagues=[
-        {id:24,name:'Premier League',country:'England'},
-        {id:28,name:'Coupe de France',country:'France'},
-        {id:30,name:'Coppa Italia',country:'Italy'},
-        {id:53,name:'Championship',country:'England'},
-        {id:54,name:'League One',country:'England'},
-        {id:55,name:'League Two',country:'England'},
-        {id:56,name:'National League',country:'England'},
-        {id:58,name:'FA Cup',country:'England'},
-        {id:62,name:'National League Cup',country:'England'},
-        {id:64,name:'Indian Super League',country:'India'},
-        {id:65,name:'Liga MX',country:'Mexico'},
-        {id:106,name:'Welsh Cup',country:'Wales'},
-        {id:68107,name:'Liga de Expansión MX',country:'Mexico'},
-        {id:68108,name:'USL Championship',country:'USA'},
-        {id:43642,name:'FIFA Intercontinental Cup',country:'World'}
+        {id:39,name:'Premier League',country:'England'},
+        {id:66,name:'Coupe de France',country:'France'},
+        {id:137,name:'Coppa Italia',country:'Italy'},
+        {id:40,name:'Championship',country:'England'},
+        {id:41,name:'League One',country:'England'},
+        {id:42,name:'League Two',country:'England'},
+        {id:43,name:'National League',country:'England'},
+        {id:45,name:'FA Cup',country:'England'},
+        {id:1156,name:'National League Cup',country:'England'},
+        {id:323,name:'Indian Super League',country:'India'},
+        {id:262,name:'Liga MX',country:'Mexico'},
+        {id:112,name:'Welsh Cup',country:'Wales'},
+        {id:263,name:'Liga de Expansión MX',country:'Mexico'},
+        {id:255,name:'USL Championship',country:'USA'},
+        {id:1168,name:'FIFA Intercontinental Cup',country:'World'}
       ];
       const catalogueWhere=targetLeagues.map(league=>'"af_league_id"='+league.id).join(' OR ');
       const [parquet,splits,catalogue,...firstRows]=await Promise.all([
