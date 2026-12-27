@@ -1005,39 +1005,37 @@ export default async function handler(req, res) {
         {id:1168,name:'FIFA Intercontinental Cup',country:'World'}
       ];
       const catalogueWhere=targetLeagues.map(league=>'"af_league_id"='+league.id).join(' OR ');
-      const [parquet,splits,catalogue,...firstRows]=await Promise.all([
-        fetchJson('/parquet?dataset='+encodeURIComponent(dataset)),
-        fetchJson('/splits?dataset='+encodeURIComponent(dataset)),
-        fetchJson('/filter?dataset='+encodeURIComponent(dataset)+'&config=league_catalogue&split=train&where='+encodeURIComponent(catalogueWhere)+'&offset=0&length=100'),
-        ...configs.map(config=>fetchJson('/first-rows?dataset='+encodeURIComponent(dataset)+'&config='+encodeURIComponent(config)+'&split=train').catch(error=>({error:String(error.message||error),config})))
-      ]);
+      const catalogue=await fetchJson('/filter?dataset='+encodeURIComponent(dataset)+'&config=league_catalogue&split=train&where='+encodeURIComponent(catalogueWhere)+'&offset=0&length=100');
       const catalogueRows=(catalogue.rows||[]).map(item=>item.row||item);
-      const coverage=await Promise.all(targetLeagues.map(async target=>{
-        const source=catalogueRows.find(row=>Number(row.af_league_id)===target.id)||null;
-        if(!source||!source.in_dataset||source.dataset_league_id==null) return {...target,source_found:Boolean(source),in_dataset:Boolean(source?.in_dataset),history_status:source?.history_status||'not_in_dataset',dataset_league_id:source?.dataset_league_id??null,fixture_rows_2022_2025:0};
-        const where='"league_id"='+Number(source.dataset_league_id)+' AND "calendar_year">=2022 AND "calendar_year"<=2025 AND "is_played"=true';
-        const count=await fetchJson('/filter?dataset='+encodeURIComponent(dataset)+'&config=fixtures&split=train&where='+encodeURIComponent(where)+'&offset=0&length=1');
-        return {...target,source_found:true,in_dataset:true,dataset_league_id:Number(source.dataset_league_id),history_status:source.history_status,
-          source_min_season:source.min_season,source_max_season:source.max_season,present_years:source.present_years,
-          fixture_rows_2022_2025:Number(count.num_rows_total||0),filter_partial:Boolean(count.partial)};
-      }));
+      const coverage=[];
+      for(let i=0;i<targetLeagues.length;i+=5) {
+        const chunk=targetLeagues.slice(i,i+5);
+        const result=await Promise.all(chunk.map(async target=>{
+          const source=catalogueRows.find(row=>Number(row.af_league_id)===target.id)||null;
+          if(!source||!source.in_dataset||source.dataset_league_id==null) return {...target,source_found:Boolean(source),in_dataset:Boolean(source?.in_dataset),history_status:source?.history_status||'not_in_dataset',dataset_league_id:source?.dataset_league_id??null,fixture_rows_2022_2025:0};
+          const where='"league_id"='+Number(source.dataset_league_id)+' AND "calendar_year">=2022 AND "calendar_year"<=2025 AND "is_played"=true';
+          try {
+            const count=await fetchJson('/filter?dataset='+encodeURIComponent(dataset)+'&config=fixtures&split=train&where='+encodeURIComponent(where)+'&offset=0&length=1');
+            return {...target,source_found:true,in_dataset:true,dataset_league_id:Number(source.dataset_league_id),history_status:source.history_status,
+              source_min_season:source.min_season,source_max_season:source.max_season,present_years:source.present_years,
+              fixture_rows_2022_2025:Number(count.num_rows_total||0),filter_partial:Boolean(count.partial)};
+          } catch(error) {
+            return {...target,source_found:true,in_dataset:true,dataset_league_id:Number(source.dataset_league_id),history_status:source.history_status,coverage_error:String(error.message||error)};
+          }
+        }));
+        coverage.push(...result);
+      }
       const catalogueCovered=coverage.filter(row=>row.in_dataset);
       const fixtureCovered=coverage.filter(row=>row.fixture_rows_2022_2025>0);
-      const tables=firstRows.map((result,index)=>({
-        config:configs[index],
-        error:result.error||null,
-        columns:(result.features||[]).map(feature=>({name:feature.name,type:feature.type})),
-        sample_rows:(result.rows||[]).slice(0,2).map(row=>row.row||row)
-      }));
       return res.status(200).json({
         ok:true,read_only:true,database_writes:0,sportapi_requests:0,
         source:'eatpizzanot/soccer-dataset',
         source_url:'https://huggingface.co/datasets/eatpizzanot/soccer-dataset',
         licence:'CC BY 4.0',
         source_description:'The exact Hugging Face source used by SportyBet_Agent_v2.ipynb. It combines API-Football and football-data.co.uk snapshots, reconciled by canonical match identity.',
-        dataset_summary:{parquet_files:(parquet.parquet_files||[]).map(file=>({config:file.config,split:file.split,filename:file.filename,size:file.size})),splits:splits.splits||[]},
+        dataset_summary:{configs:['fixtures','teams','leagues','league_catalogue','match_stats','odds','xg_training','fixture_lineups','fixture_players','fixture_players_stats_flat'],format:'Parquet',full_dataset_size_mb:219},
         approved_competition_coverage:{target_count:targetLeagues.length,found_in_dataset:catalogueCovered.length,with_played_fixtures_2022_2025:fixtureCovered.length,played_fixture_rows_2022_2025:fixtureCovered.reduce((sum,row)=>sum+row.fixture_rows_2022_2025,0),leagues:coverage},
-        tables,
+        tables:[],
         notes:[
           'Historical tables are downloadable directly without using Edge XI SportAPI credentials or quota.',
           'Fixture IDs in this source are internal IDs. Match them by api_football_id when present, otherwise by canonical league/date/home/away identity. Never reuse its internal IDs as Edge XI primary keys.',
