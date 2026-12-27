@@ -152,7 +152,9 @@ async function loadBasketballReadiness(){
   const scopes={home:'Home',away:'Away',combined:'Combined',moneyline:'Moneyline'};
   marketRows.innerHTML=(d.markets||[]).length?d.markets.map(r=>`<tr><td><b>${esc(r.market_code)}</b></td><td>${esc(periods[r.period_scope]||r.period_scope||'Full game')}</td><td>${esc(scopes[r.selection_scope]||r.selection_scope||'—')}</td><td>${num(r.active_markets)}</td><td>${num(r.markets_with_lines)}</td><td>${num(r.odds_snapshots)}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">No active basketball markets found.</td></tr>';
   $('#basketball-diagnostics-market-count').textContent=`${num(s.active_markets)} active selections`;
-  note.textContent=`Read-only Preview database audit. A game is model-ready when both teams have at least 3 earlier completed games. Complete quarter sets require final Q1, Q2, Q3 and Q4 scores. ${num(s.games_missing_team_history)} games still lack enough prior team history; ${num(s.games_missing_quarter_data)} are missing complete quarter data. No provider requests or database writes were made.`;
+  const quality=d.data_quality||{},gates=quality.gates||[];
+  const gateSummary=gates.map(g=>g.key.replaceAll('_',' ')+': '+g.status).join(' · ');
+  note.textContent=`Read-only Preview database audit. A game is model-ready when both teams have at least 3 earlier completed games. Complete quarter sets require final Q1, Q2, Q3 and Q4 scores. ${num(s.games_missing_team_history)} games still lack enough prior team history; ${num(s.games_missing_quarter_data)} are missing complete quarter data. Data-quality gates: ${gateSummary||'unavailable'}. Coverage does not approve a model or enable publication. No provider requests or database writes were made.`;
  }catch(e){
   note.textContent='Readiness diagnostics could not be loaded. The existing analytics and backtest panels are unaffected.';
   metrics.innerHTML='<div class="empty">Diagnostics unavailable.</div>';
