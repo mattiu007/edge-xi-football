@@ -31,11 +31,15 @@ export default function handler(req,res){
 <p><label for="basketballHistoryConfirm">To authorize historical writes, type exactly: START EDGE XI BASKETBALL HISTORICAL IMPORT</label><br><input id="basketballHistoryConfirm" autocomplete="off" placeholder="Exact confirmation phrase"></p>
 <button id="basketballHistoryRun" type="button" disabled>Start / continue basketball backfill</button><button id="basketballHistoryStop" type="button" disabled>Stop after current date</button>
 <pre id="basketballHistoryOutput">Not started. No basketball historical backfill has run.</pre></div>
+<div class="panel"><h2>Free historical dataset audit</h2>
+<p class="muted">Checks a public, attribution-licensed football results dataset directly. This audit makes zero SportAPI requests and zero database writes. It verifies actual CSV rows, full-time scores, half-time score coverage and season ranges for the approved leagues it supports.</p>
+<button id="openDatasetAudit" type="button">Audit free historical dataset</button>
+<pre id="openDatasetOutput">Not run yet.</pre></div>
 <div class="panel"><h2>Historical fixture importer</h2>
-<p class="muted">The importer is resumable and budget-capped. It makes up to five daily fixture requests per serverless batch. It will pause at the configured daily or monthly reserve. No import starts from a plan or status check.</p>
+<p class="muted">The original date-by-date SportAPI importer is paused. Its run endpoint now rejects execution while we migrate historical collection to public bulk datasets. Plan and status checks remain read-only.</p>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="importPlan" type="button">Check importer plan</button><button id="importStatus" type="button">Check import progress</button></div>
 <p><label for="confirmImport">To authorize writes, type exactly: START EDGE XI HISTORICAL IMPORT</label><br><input id="confirmImport" autocomplete="off" placeholder="Exact confirmation phrase"></p>
-<button id="startImport" type="button">Start / continue historical import</button>
+<button id="startImport" type="button" disabled>Paused: source migration in progress</button>
 <pre id="importOutput">Not started. No import has been run.</pre></div>
 <script>
 const form=document.querySelector('#form'),button=document.querySelector('#run'),uniqueButton=document.querySelector('#unique'),mappingButton=document.querySelector('#mapping'),planButton=document.querySelector('#plan');
@@ -66,6 +70,16 @@ basketballHistoryProbeButton.addEventListener('click',async()=>{basketballHistor
 basketballHistoryPlanButton.addEventListener('click',async()=>{basketballHistoryPlanButton.disabled=true;basketballHistoryPlanButton.textContent='Planning…';try{const d=await basketballHistoryRequest('basketball-history-plan');document.querySelector('#basketballHistoryOutput').textContent=JSON.stringify(d,null,2)}catch(e){document.querySelector('#basketballHistoryOutput').textContent=e.message}finally{basketballHistoryPlanButton.disabled=false;basketballHistoryPlanButton.textContent='Build historical plan'}});
 basketballHistoryStatusButton.addEventListener('click',async()=>{basketballHistoryStatusButton.disabled=true;try{const d=await basketballHistoryRequest('basketball-history-status');document.querySelector('#basketballHistoryOutput').textContent=JSON.stringify(d,null,2)}catch(e){document.querySelector('#basketballHistoryOutput').textContent=e.message}finally{basketballHistoryStatusButton.disabled=false}});
 let stopBasketballHistory=false;const basketballHistoryStopButton=document.querySelector('#basketballHistoryStop');basketballHistoryStopButton.addEventListener('click',()=>{stopBasketballHistory=true;basketballHistoryStopButton.textContent='Stopping after current date…';basketballHistoryStopButton.disabled=true;});basketballHistoryRunButton.addEventListener('click',async()=>{const phrase=document.querySelector('#basketballHistoryConfirm').value;if(phrase!=='START EDGE XI BASKETBALL HISTORICAL IMPORT'){document.querySelector('#basketballHistoryOutput').textContent='Confirmation phrase does not match. No basketball historical import was started.';return;}stopBasketballHistory=false;basketballHistoryRunButton.disabled=true;basketballHistoryStopButton.disabled=false;basketballHistoryStopButton.textContent='Stop after current date';basketballHistoryRunButton.textContent='Backfill running…';let batches=0;try{while(batches<300&&!stopBasketballHistory){const d=await basketballHistoryRequest('basketball-history-run',{confirm:phrase});batches++;document.querySelector('#basketballHistoryOutput').textContent=JSON.stringify({batches_completed_this_run:batches,stopped_by_user:stopBasketballHistory,last_batch:d},null,2);if(d.complete||d.status!=='partial')break;}}catch(e){document.querySelector('#basketballHistoryOutput').textContent='Stopped: '+e.message+'\\nUse Check backfill progress before continuing.'}finally{basketballHistoryRunButton.disabled=false;basketballHistoryStopButton.disabled=true;basketballHistoryRunButton.textContent='Start / continue basketball backfill'}});
+document.querySelector('#openDatasetAudit').addEventListener('click',async()=>{
+ const button=document.querySelector('#openDatasetAudit'),output=document.querySelector('#openDatasetOutput');
+ button.disabled=true;button.textContent='Auditing public dataset…';
+ try{
+  const r=await fetch('/api/historical-import-design-audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:document.querySelector('#token').value,mode:'open-dataset-audit'})});
+  const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Open dataset audit failed');
+  output.textContent=JSON.stringify(d,null,2);
+ }catch(e){output.textContent='Audit failed: '+e.message}
+ finally{button.disabled=false;button.textContent='Audit free historical dataset'}
+});
 async function importerRequest(mode,extra={}){const r=await fetch('/api/historical-import-design-audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:document.querySelector('#token').value,mode,...extra})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Importer request failed');return d;}
 importPlanButton.addEventListener('click',async()=>{importPlanButton.disabled=true;try{const d=await importerRequest('import-plan');document.querySelector('#importOutput').textContent=JSON.stringify(d,null,2)}catch(e){document.querySelector('#importOutput').textContent=e.message}finally{importPlanButton.disabled=false}});
 importStatusButton.addEventListener('click',async()=>{importStatusButton.disabled=true;try{const d=await importerRequest('import-status');document.querySelector('#importOutput').textContent=JSON.stringify(d,null,2)}catch(e){document.querySelector('#importOutput').textContent=e.message}finally{importStatusButton.disabled=false}});
