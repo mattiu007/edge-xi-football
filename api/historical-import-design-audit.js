@@ -3,7 +3,9 @@ import { auditOpenFootballDataset } from '../lib/open-football-dataset.js';
 import { inspectHfParquetSource, openHfParquet, readHfParquetRows } from '../lib/huggingface-football-source.js';
 import { buildBasketballSeasonJobs, normalizeBasketballTeamSchedule, verifyBasketballSeasonCoverage } from '../lib/basketball-season-import.js';
 
-export const config = { maxDuration: 60 };\n\nconst APPROVED_LEAGUE_IDS = ['24','28','30','53','54','55','56','58','62','64','65','86','106','68107','68108','43642'];
+export const config = { maxDuration: 60 };
+
+const APPROVED_LEAGUE_IDS = ['24','28','30','53','54','55','56','58','62','64','65','86','106','68107','68108','43642'];
 const TARGET_LEAGUE_NAMES = ['Premier League','Coupe de France','Coppa Italia','Championship','League One','League Two','National League','FA Cup','National League Cup','Indian Super League','Liga MX','Irish Cup','Welsh Cup','Liga de Expansión MX','USL Championship','FIFA Intercontinental Cup'];
 const APPROVED_LEAGUES = [
   {id:'24',name:'Premier League',country:'England'},
@@ -1096,6 +1098,33 @@ export default async function handler(req, res) {
   if(!connection) return res.status(503).json({ok:false,error:'Database connection is not configured.'});
   try {
     const sql=neon(connection);
+    if (body.mode === 'hf-football-import-status') {
+      const sportRows = await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;
+      if (!sportRows.length) return res.status(409).json({ok:false,error:'Football sport is not configured.'});
+      const [state, counts] = await Promise.all([
+        sql`SELECT cursor_value,status,last_success_at,last_attempt_at,metadata
+            FROM public.provider_sync_state
+            WHERE sport_id=${sportRows[0].id} AND provider='huggingface'
+              AND resource='football_historical_fixtures'`,
+        sql`SELECT count(*) FILTER(WHERE provider IN ('api-football','football-data-hf'))::int AS imported_fixtures
+            FROM public.fixtures WHERE sport_id=${sportRows[0].id}`
+      ]);
+      return res.status(200).json({
+        ok:true,read_only:true,database_writes:0,provider_requests:0,
+        state:state[0]||null,counts:counts[0]||{imported_fixtures:0}
+      });
+    }
+    if (body.mode === 'hf-football-import-run') {
+      if (process.env.VERCEL_ENV !== 'preview')
+        return res.status(403).json({ok:false,error:'Hugging Face historical import is Preview-only.'});
+      if (body.confirm !== 'START EDGE XI HUGGINGFACE FOOTBALL IMPORT')
+        return res.status(400).json({ok:false,error:'The exact Preview import confirmation phrase is required.'});
+      const sportRows = await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;
+      if (!sportRows.length) return res.status(409).json({ok:false,error:'Football sport is not configured.'});
+      const { runHfFootballFixtureImport } = await import('../lib/huggingface-football-import.js');
+      const result = await runHfFootballFixtureImport(sql, sportRows[0].id, findSeasonWindow);
+      return res.status(200).json(result);
+    }
     if (['basketball-season-plan','basketball-season-status','basketball-season-run'].includes(body.mode)) {
       const sportRows = await sql`SELECT id FROM public.sports WHERE code='basketball' LIMIT 1`;
       if (!sportRows.length) return res.status(409).json({ok:false,error:'Basketball sport is not configured.'});
