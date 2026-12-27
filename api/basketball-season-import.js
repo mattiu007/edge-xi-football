@@ -329,12 +329,13 @@ async function handler(req, res) {
   `;
   if (!lock.length) return res.status(409).json({ ok: false, error: 'Another basketball season-import batch is running.' });
 
-  let runId = null;
+  let providerRequests = 0;
   try {
     let meta = lock[0].metadata || {};
     if (meta.plan_id && meta.plan_id !== PLAN_ID) throw new Error('Saved season import uses a different plan version; manual review is required.');
     if (!Array.isArray(meta.jobs) || !Array.isArray(meta.seasons)) {
       const plan = await readLeaguePlan(key);
+      providerRequests += LEAGUES.length;
       meta = {
         ...meta, plan_id: PLAN_ID, jobs: plan.jobs, seasons: plan.seasons,
         next_job_index: 0, season_checks: [],
@@ -390,6 +391,7 @@ async function handler(req, res) {
       headers: { 'X-Api-Key': key, Accept: 'application/json' },
       signal: AbortSignal.timeout(20000)
     });
+    providerRequests++;
     const raw = await response.text();
     let payload;
     try { payload = JSON.parse(raw); }
@@ -414,8 +416,7 @@ async function handler(req, res) {
         'success',${saved.seen},${saved.inserted},${saved.updated},now(),now())
       RETURNING id
     `;
-    runId = runRows[0]?.id || null;
-
+    
     const nextIndex = index + 1;
     const season = meta.seasons.find(item => item.key === job.league_id + '|' + job.season);
     let seasonChecks = Array.isArray(meta.season_checks) ? meta.season_checks : [];
@@ -465,7 +466,8 @@ async function handler(req, res) {
       WHERE sport_id=${sportId} AND provider=${PROVIDER} AND resource=${RESOURCE}`;
     console.error('Edge XI basketball season import failed', error);
     return res.status(502).json({
-      ok: false, read_only: false, database_writes: false,
+      ok: false, read_only: false, database_writes: true,
+      provider_requests: providerRequests,
       error: String(error.message || 'Basketball season import failed').slice(0,800)
     });
   } finally {
