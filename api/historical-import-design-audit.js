@@ -1,4 +1,5 @@
 import { neon } from '@neondatabase/serverless';
+import { auditOpenFootballDataset } from '../lib/open-football-dataset.js';
 import { buildBasketballSeasonJobs, normalizeBasketballTeamSchedule, verifyBasketballSeasonCoverage } from '../lib/basketball-season-import.js';
 
 const APPROVED_LEAGUE_IDS = ['24','28','30','53','54','55','56','58','62','64','65','86','106','68107','68108','43642'];
@@ -1027,7 +1028,17 @@ export default async function handler(req, res) {
         sample_games:samples,note:'Read-only basketball catalogue and period-score preflight. Men-only leagues are candidates; NCAA/college competitions and unknown gender remain for review. No database writes.'
       });
     }
-    if(['import-plan','import-status','import-run'].includes(body.mode)) {
+    if(body.mode==='open-dataset-audit') {
+      const result=await auditOpenFootballDataset();
+      return res.status(200).json(result);
+    }
+    if(body.mode==='import-run') {
+      return res.status(410).json({
+        ok:false,read_only:true,database_writes:0,provider_requests:0,
+        error:'The date-by-date SportAPI historical importer is paused pending the multi-source historical data migration. No provider request or database write was made.'
+      });
+    }
+    if(['import-plan','import-status'].includes(body.mode)) {
       const importerMode=body.mode.slice('import-'.length);
       return historicalImportHandler({method:req.method,body:{...body,mode:importerMode}},res);
     }
