@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { auditOpenFootballDataset } from '../lib/open-football-dataset.js';
-import { inspectHfParquetSource } from '../lib/huggingface-football-source.js';
+import { inspectHfParquetSource, openHfParquet, readHfParquetRows } from '../lib/huggingface-football-source.js';
 import { buildBasketballSeasonJobs, normalizeBasketballTeamSchedule, verifyBasketballSeasonCoverage } from '../lib/basketball-season-import.js';
 
 const APPROVED_LEAGUE_IDS = ['24','28','30','53','54','55','56','58','62','64','65','86','106','68107','68108','43642'];
@@ -976,6 +976,25 @@ async function basketballSeasonImportHandler(sql, sportId, body, res) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
+  if (req.method === 'GET' && req.query?.source_audit === 'parquet-sample') {
+    try {
+      const [fixturesFile,teamsFile,catalogueFile]=await Promise.all([
+        openHfParquet('fixtures.parquet'),
+        openHfParquet('teams.parquet'),
+        openHfParquet('league_catalogue.parquet')
+      ]);
+      const [fixtures,teams,catalogue]=await Promise.all([
+        readHfParquetRows(fixturesFile.file,['id','api_football_id','date_utc','league_id','home_team_id','away_team_id','goals_home','goals_away','status_norm','is_played'],0,5),
+        readHfParquetRows(teamsFile.file,['id','name','api_football_id','fd_name'],0,5),
+        readHfParquetRows(catalogueFile.file,['af_league_id','af_name','af_country','in_dataset','dataset_league_id','history_status'],0,5)
+      ]);
+      return res.status(200).json({ok:true,read_only:true,database_writes:0,sportapi_requests:0,
+        source:'eatpizzanot/soccer-dataset',parquet_reader:'hyparquet',
+        samples:{fixtures,teams,league_catalogue:catalogue}});
+    } catch(error) {
+      return res.status(502).json({ok:false,read_only:true,database_writes:0,sportapi_requests:0,error:String(error.message||error).slice(0,1000)});
+    }
+  }
   if (req.method === 'GET' && req.query?.source_audit === 'parquet') {
     try {
       const result=await inspectHfParquetSource();
