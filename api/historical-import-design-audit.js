@@ -143,7 +143,7 @@ async function historicalImportHandler(req,res){
  const sr=await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;if(!sr.length)return res.status(409).json({ok:false,error:'Football sport missing'});sport=sr[0].id;
  const leaseId=Date.now()+'-'+Math.random().toString(36).slice(2);
  const lock=await sql`INSERT INTO public.provider_sync_state(sport_id,provider,resource,cursor_value,status,metadata,last_attempt_at)
- VALUES(${sport},${P},${R},NULL,'running',jsonb_build_object('lease_id',CAST(${leaseId} AS text),'lease_until',(now()+interval '5 minutes')::text,'plan_id',${PLAN}),now())
+ VALUES(${sport},${P},${R},NULL,'running',jsonb_build_object('lease_id',CAST(${leaseId} AS text),'lease_until',(now()+interval '5 minutes')::text,'plan_id',CAST(${PLAN} AS text)),now())
  ON CONFLICT(sport_id,provider,resource) DO UPDATE SET status='running',last_attempt_at=now(),
  metadata=COALESCE(public.provider_sync_state.metadata,'{}'::jsonb)||jsonb_build_object('lease_id',CAST(${leaseId} AS text),'lease_until',(now()+interval '5 minutes')::text)
  WHERE public.provider_sync_state.metadata->>'lease_until' IS NULL OR (public.provider_sync_state.metadata->>'lease_until')::timestamptz<now()
@@ -162,16 +162,16 @@ async function historicalImportHandler(req,res){
  if(dayN>=DAILY_CAP||remD!==null&&remD<=DAILY_RESERVE){status='paused_budget';reason='daily_budget';break;}
  if(monthN>=MONTH_CAP||remM!==null&&remM<=MONTH_RESERVE){status='paused_budget';reason='monthly_budget';break;}
  const d=p.days[i];requests++;dayN++;monthN++;
- await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('day',${today()},'month',${month()},'day_requests',${dayN},'month_requests',${monthN}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
+ await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('day',CAST(${today()} AS text),'month',CAST(${month()} AS text),'day_requests',CAST(${dayN} AS integer),'month_requests',CAST(${monthN} AS integer)) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
  const resp=await fetch('https://sportapi.ai/api/fixtures/date/'+d,{headers:{'X-Api-Key':key,Accept:'application/json'},signal:AbortSignal.timeout(8000)});
  remD=num(resp.headers.get('x-ratelimit-remaining'));remM=num(resp.headers.get('x-ratelimit-month-remaining'));
- await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('rate_day',${today()},'rate_month',${month()},'daily_remaining',${remD},'monthly_remaining',${remM}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
+ await sql`UPDATE public.provider_sync_state SET metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('rate_day',CAST(${today()} AS text),'rate_month',CAST(${month()} AS text),'daily_remaining',CAST(${remD} AS double precision),'monthly_remaining',CAST(${remM} AS double precision)) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
  if(!resp.ok){status=resp.status===429?'paused_budget':'paused_error';reason='provider_http_'+resp.status;break;}
  const data=await resp.json(),arr=Array.isArray(data?.data)?data.data:Array.isArray(data?.data?.fixtures)?data.data.fixtures:Array.isArray(data?.fixtures)?data.fixtures:null;
  if(data?.success===false||!arr){status='paused_error';reason='invalid_provider_payload';break;}
  const n=await saveDate(sql,sport,d,arr,p);seen+=n.seen;ins+=n.inserted;upd+=n.updated;
  const next=i+1<p.days.length?p.days[i+1]:'COMPLETE';
- await sql`UPDATE public.provider_sync_state SET cursor_value=${next},status='running',last_success_at=now(),metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('plan_id',${PLAN},'last_date',${d},'next_date',${next}) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
+ await sql`UPDATE public.provider_sync_state SET cursor_value=${next},status='running',last_success_at=now(),metadata=COALESCE(metadata,'{}'::jsonb)||jsonb_build_object('plan_id',CAST(${PLAN} AS text),'last_date',CAST(${d} AS text),'next_date',CAST(${next} AS text)) WHERE sport_id=${sport} AND provider=${P} AND resource=${R}`;
  await sql`UPDATE public.ingestion_runs SET records_seen=records_seen+${n.seen},records_inserted=records_inserted+${n.inserted},records_updated=records_updated+${n.updated} WHERE id=${run}`;
  if(remD===null||remM===null){status='paused_budget';reason='rate_headers_missing';i++;break;}
  if(remD<=DAILY_RESERVE||remM<=MONTH_RESERVE){status='paused_budget';reason='provider_reserve_reached';i++;break;}
