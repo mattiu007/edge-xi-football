@@ -322,6 +322,7 @@ async function basketballHistoryHandler(sql, body, res) {
   const resource = 'basketball_historical_fixtures';
   const confirmation = 'START EDGE XI BASKETBALL HISTORICAL IMPORT';
   const batchSize = 1, dailyCap = 700, monthlyCap = 5000, dailyReserve = 200, monthlyReserve = 1000;
+  if (body.mode === 'basketball-history-run') return res.status(410).json({ok:false,error:'The date-based basketball importer is retired. Use the season/team importer instead. No provider request or database write was made.',provider_requests:0,database_writes:0});
   const today = new Date().toISOString().slice(0,10);
   const month = today.slice(0,7);
   const floorDate = '2022-01-01';
