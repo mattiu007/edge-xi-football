@@ -5,8 +5,8 @@ import { buildBasketballDataQualityReport } from '../lib/basketball-data-quality
 test('reports complete historical data coverage without approving publication', () => {
   const report = buildBasketballDataQualityReport({
     summary: {
-      finished_games: 50, complete_quarter_games: 50, feature_ready_games: 42,
-      games_missing_quarter_data: 0, games_missing_team_history: 8,
+      finished_games: 50, complete_quarter_games: 50, feature_ready_games: 50,
+      games_missing_quarter_data: 0, games_missing_team_history: 0,
       active_markets: 22, markets_with_lines: 21, odds_snapshots: 300, odds_with_lines: 280
     },
     markets: [{ market_code: 'points_over', active_markets: 21, markets_with_lines: 21 }]
@@ -15,7 +15,7 @@ test('reports complete historical data coverage without approving publication', 
   assert.equal(report.gates.find(x => x.key === 'quarter_score_completeness').status, 'passed');
   assert.equal(report.gates.find(x => x.key === 'points_over_market_catalogue').status, 'available');
   assert.equal(report.model_publication_allowed, false);
-  assert.equal(report.summary.feature_history_coverage_pct, 84);
+  assert.equal(report.summary.feature_history_coverage_pct, 100);
 });
 
 test('keeps incomplete quarter history and missing odds visible as separate blockers', () => {
