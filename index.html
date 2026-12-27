@@ -117,7 +117,7 @@ async function loadFixtureDeepAnalysis(fixtureId){
  if(!box)return;
  box.innerHTML='<div class="analysis-empty">Loading verified historical form and period scores…</div>';
  try{
-  const d=await get('/api/fixture-analysis?fixture_id='+encodeURIComponent(fixtureId));
+  const d=await get('/api/fixtures?fixture_id='+encodeURIComponent(fixtureId));
   const form=d.form||{},periods=d.periods||[];
   const renderForm=(label,rows)=>{
    const wins=rows.filter(x=>x.result==='W').length,draws=rows.filter(x=>x.result==='D').length,losses=rows.filter(x=>x.result==='L').length;
