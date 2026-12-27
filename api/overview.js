@@ -3,6 +3,7 @@ import { trainBasketballModels, runBasketballBacktest } from '../lib/basketball-
 import { assessModelRegistry } from '../lib/model-governance.js';
 import { buildBasketballGovernanceReport } from '../lib/basketball-governance.js';
 import { evaluateBasketballOverMarkets } from '../lib/basketball-market-evaluation.js';
+import { buildBasketballDataQualityReport } from '../lib/basketball-data-quality.js';
 
 const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
 export default async function handler(req, res) {
@@ -378,9 +379,11 @@ async function basketballReadinessDataset(req, res, connection) {
       a.odds_with_lines += Number(r.odds_with_lines||0);
       return a;
     },{active_markets:0,markets_with_lines:0,odds_snapshots:0,odds_with_lines:0});
+    const dataQuality = buildBasketballDataQualityReport({ summary: { ...(summaryRows[0] || {}), ...markets }, coverage: coverageRows, markets: marketRows });
     return res.status(200).json({
       ok:true,read_only:true,source:'preview_database',
       summary:{...(summaryRows[0]||{}),...markets},
+      data_quality: dataQuality,
       coverage:coverageRows,markets:marketRows,
       rules:{minimum_prior_games_per_team:3,quarter_score_requirement:'Q1-Q4 all present and final',
         history_order:'Only strictly earlier completed fixtures count; same-time fixtures are excluded.',
