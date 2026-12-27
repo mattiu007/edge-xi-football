@@ -224,6 +224,12 @@ async function basketballSyncHandler(sql, body, res) {
   if (!response.ok || payload.success === false || !Array.isArray(payload.data))
     return res.status(502).json({ok:false,error:'Basketball games request failed.',http_status:response.status,provider_error:payload.error||null,provider_requests:1});
   const games = payload.data.filter(g => allowed.has(String(g.league?.id ?? g.league_id ?? '')));
+  // A historical import must never accept current-day fixtures returned for an older requested date.
+  // SportAPI documents this endpoint as date-scoped (UTC by default), so reject cross-date rows before writes.
+  const mismatchedDateGames = games.filter(g => String(g.start || '').slice(0,10) !== date);
+  if (mismatchedDateGames.length || (payload.date && String(payload.date).slice(0,10) !== date)) {
+    return res.status(502).json({ok:false,error:'SportAPI date integrity check failed; no database writes were made.',requested_date:date,response_date:payload.date||null,mismatched_games:mismatchedDateGames.length,sample:mismatchedDateGames.slice(0,3).map(g=>({id:g.id,start:g.start,league:g.league?.name||g.league_id||null})),provider_requests:1});
+  }
   const preview = {
     date,provider:'SportAPI.ai',provider_requests:1,eligible_games:games.length,
     leagues:[...new Set(games.map(g=>String(g.league?.id ?? g.league_id)))].map(id=>({id,...allowed.get(id)})),
