@@ -154,7 +154,7 @@ async function historicalImportHandler(req,res){
  let i=cur?p.days.indexOf(cur):0;if(i<0)throw Error('Saved cursor is not in the current plan');
  const end=Math.min(p.days.length,i+BATCH),start=i;
  const rr=await sql`INSERT INTO public.ingestion_runs(sport_id,provider,entity_type,window_start,window_end,status,records_seen,records_inserted,records_updated,started_at)
- VALUES(${sport},${P},'fixtures',${p.days[start]}::timestamptz,${p.days[end-1]}::timestamptz,'running',0,0,0,now()) RETURNING id`;run=rr[0].id;
+ VALUES(${sport},${P},'fixtures',CAST(${p.days[start]} AS timestamptz),CAST(${p.days[end-1]} AS timestamptz),'running',0,0,0,now()) RETURNING id`;run=rr[0].id;
  let dayN=meta.day===today()?Number(meta.day_requests||0):0,monthN=meta.month===month()?Number(meta.month_requests||0):0;
  let remD=meta.rate_day===today()?num(meta.daily_remaining):null,remM=meta.rate_month===month()?num(meta.monthly_remaining):null;
  let seen=0,ins=0,upd=0,status='partial',reason='batch_complete';
