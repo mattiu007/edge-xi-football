@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { auditOpenFootballDataset } from '../lib/open-football-dataset.js';
+import { inspectHfParquetSource } from '../lib/huggingface-football-source.js';
 import { buildBasketballSeasonJobs, normalizeBasketballTeamSchedule, verifyBasketballSeasonCoverage } from '../lib/basketball-season-import.js';
 
 const APPROVED_LEAGUE_IDS = ['24','28','30','53','54','55','56','58','62','64','65','86','106','68107','68108','43642'];
@@ -975,6 +976,14 @@ async function basketballSeasonImportHandler(sql, sportId, body, res) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
+  if (req.method === 'GET' && req.query?.source_audit === 'parquet') {
+    try {
+      const result=await inspectHfParquetSource();
+      return res.status(200).json(result);
+    } catch(error) {
+      return res.status(502).json({ok:false,read_only:true,database_writes:0,sportapi_requests:0,error:String(error.message||error).slice(0,1000)});
+    }
+  }
   if (req.method === 'GET' && req.query?.source_audit === 'telegram-bot') {
     const base='https://datasets-server.huggingface.co';
     const dataset='eatpizzanot/soccer-dataset';
