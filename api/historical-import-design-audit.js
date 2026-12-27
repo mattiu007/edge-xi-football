@@ -499,10 +499,8 @@ const PROVIDER = 'sportapi';
 const BASKETBALL_SEASON_RESOURCE = 'basketball_historical_team_seasons_v1';
 const BASKETBALL_SEASON_PLAN_ID = 'basketball-team-season-2022-v1';
 const BASKETBALL_SEASON_CONFIRM = 'START EDGE XI BASKETBALL SEASON IMPORT';
-const BATCH_SIZE = 1;
 const BASKETBALL_DAILY_RESERVE = 5;
 const BASKETBALL_MONTHLY_RESERVE = 100;
-const FINAL_STATUSES = new Set(['FT', 'AOT', 'POST']);
 
 const isoDay = value => String(value || '').slice(0, 10);
 
@@ -775,7 +773,7 @@ async function basketballSeasonImportHandler(sql, sportId, body, res) {
   if (body.mode !== 'run' || body.confirm !== BASKETBALL_SEASON_CONFIRM) {
     return res.status(400).json({
       ok: false,
-      error: 'Run requires the exact confirmation phrase: ' + CONFIRM
+      error: 'Run requires the exact confirmation phrase: ' + BASKETBALL_SEASON_CONFIRM
     });
   }
 
