@@ -975,6 +975,51 @@ async function basketballSeasonImportHandler(sql, sportId, body, res) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
+  if (req.method === 'GET' && req.query?.source_audit === 'telegram-bot') {
+    const base='https://datasets-server.huggingface.co';
+    const dataset='eatpizzanot/soccer-dataset';
+    const configs=['fixtures','teams','leagues','league_catalogue','match_stats','odds','xg_training'];
+    const fetchJson=async(path)=>{
+      const response=await fetch(base+path,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});
+      const body=await response.text();
+      let parsed;try{parsed=JSON.parse(body)}catch{throw new Error('Hugging Face returned non-JSON for '+path+' (HTTP '+response.status+')')}
+      if(!response.ok) throw new Error('Hugging Face '+path+' failed (HTTP '+response.status+'): '+String(parsed.error||'').slice(0,300));
+      return parsed;
+    };
+    try {
+      const [parquet,splits,...firstRows]=await Promise.all([
+        fetchJson('/parquet?dataset='+encodeURIComponent(dataset)),
+        fetchJson('/splits?dataset='+encodeURIComponent(dataset)),
+        ...configs.map(config=>fetchJson('/first-rows?dataset='+encodeURIComponent(dataset)+'&config='+encodeURIComponent(config)+'&split=train').catch(error=>({error:String(error.message||error),config})))
+      ]);
+      const tables=firstRows.map((result,index)=>({
+        config:configs[index],
+        error:result.error||null,
+        columns:(result.features||[]).map(feature=>({name:feature.name,type:feature.type})),
+        sample_rows:(result.rows||[]).slice(0,2).map(row=>row.row||row)
+      }));
+      return res.status(200).json({
+        ok:true,read_only:true,database_writes:0,sportapi_requests:0,
+        source:'eatpizzanot/soccer-dataset',
+        source_url:'https://huggingface.co/datasets/eatpizzanot/soccer-dataset',
+        licence:'CC BY 4.0',
+        source_description:'The exact Hugging Face source used by SportyBet_Agent_v2.ipynb. It combines API-Football and football-data.co.uk snapshots, reconciled by canonical match identity.',
+        dataset_summary:{parquet_files:(parquet.parquet_files||[]).map(file=>({config:file.config,split:file.split,filename:file.filename,size:file.size})),splits:splits.splits||[]},
+        tables,
+        notes:[
+          'Historical tables are downloadable directly without using Edge XI SportAPI credentials or quota.',
+          'Fixture IDs in this source are internal IDs. Match them by api_football_id when present, otherwise by canonical league/date/home/away identity. Never reuse its internal IDs as Edge XI primary keys.',
+          'Only import competitions and seasons in Edge XI approved scope; inspect league_catalogue history_status and actual fixture rows first.',
+          'Odds are closing-line observations with known_at around kick-off, not automatically pre-match executable prices.',
+          'Post-match match_stats must be treated as known only at known_at; prevent temporal leakage.',
+          'xG is a coarse provider estimate and NULL outside covered league-seasons; do not convert NULL to zero.',
+          'Retain CC BY 4.0 attribution and API-Football / football-data.co.uk source attribution.'
+        ]
+      });
+    } catch(error) {
+      return res.status(502).json({ok:false,read_only:true,database_writes:0,sportapi_requests:0,error:String(error.message||error).slice(0,1000)});
+    }
+  }
   if (req.method !== 'POST') return res.status(405).json({ok:false,error:'POST required'});
   let body=req.body||{};
   if(typeof body==='string'){try{body=JSON.parse(body)}catch{body={}}}
@@ -1029,6 +1074,9 @@ export default async function handler(req, res) {
       });
     }
     if(body.mode==='open-dataset-audit') {
+      return res.status(409).json({ok:false,read_only:true,database_writes:0,provider_requests:0,error:'The old Telegram bot Hugging Face dataset is the preferred historical source. Use the source_audit=telegram-bot read-only route instead.'});
+    }
+    if(body.mode==='legacy-open-dataset-audit-disabled') {
       const result=await auditOpenFootballDataset();
       return res.status(200).json(result);
     }
