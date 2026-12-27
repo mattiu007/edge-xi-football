@@ -401,13 +401,18 @@ async function basketballHistoryHandler(sql, body, res) {
     });
   }
   if (body.mode === 'basketball-history-status') {
-    const [state,counts,runs]=await Promise.all([
+    const [state,counts,runs,integrityRows]=await Promise.all([
       sql`SELECT cursor_value,status,last_success_at,last_attempt_at,metadata FROM public.provider_sync_state WHERE sport_id=${sportId} AND provider='sportapi' AND resource=${resource}`,
       sql`SELECT count(*)::int AS fixtures,(SELECT count(*)::int FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id WHERE f.sport_id=${sportId} AND f.provider='sportapi') AS period_scores FROM public.fixtures WHERE sport_id=${sportId} AND provider='sportapi'`,
-      sql`SELECT status,records_seen,records_inserted,records_updated,window_start,window_end,started_at,finished_at,error_message FROM public.ingestion_runs WHERE sport_id=${sportId} AND provider='sportapi' AND entity_type='basketball_fixtures' ORDER BY started_at DESC LIMIT 5`
+      sql`SELECT status,records_seen,records_inserted,records_updated,window_start,window_end,started_at,finished_at,error_message FROM public.ingestion_runs WHERE sport_id=${sportId} AND provider='sportapi' AND entity_type='basketball_fixtures' ORDER BY started_at DESC LIMIT 5`,
+      sql`SELECT count(*)::int AS successful_run_rows,count(DISTINCT window_start::date)::int AS distinct_requested_dates,min(window_start)::date AS first_logged_date,max(window_start)::date AS last_logged_date,COALESCE(sum(records_seen),0)::int AS records_seen,COALESCE(sum(records_inserted),0)::int AS records_inserted,COALESCE(sum(records_updated),0)::int AS records_updated FROM public.ingestion_runs WHERE sport_id=${sportId} AND provider='sportapi' AND entity_type='basketball_fixtures' AND status='success'`
     ]);
-    const s=state[0]||null, dates=s?.metadata?.dates;
-    return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,scope:allowed,counts:counts[0],progress:s?{status:s.status,next_date:s.cursor_value,dates_total:Array.isArray(dates)?dates.length:null,dates_completed:Array.isArray(dates)?(s.cursor_value==='COMPLETE'?dates.length:Math.max(0,dates.indexOf(s.cursor_value))):null,last_success_at:s.last_success_at,metadata:{plan_id:s.metadata?.plan_id,season_windows:s.metadata?.season_windows?.length||0,day_requests:s.metadata?.day_requests||0,month_requests:s.metadata?.month_requests||0,last_error:s.metadata?.last_error||null,last_batch_reason:s.metadata?.last_batch_reason||null,lease_until:s.metadata?.lease_until||null,last_date:s.metadata?.last_date||null}}:null,recent_runs:runs});
+    const s=state[0]||null, dates=s?.metadata?.dates, integrity=integrityRows[0]||{};
+    integrity.planned_dates=Array.isArray(dates)?dates.length:null;
+    integrity.cursor_says_complete=s?.cursor_value==='COMPLETE';
+    integrity.date_coverage_verified=Array.isArray(dates)?integrity.distinct_requested_dates===dates.length:false;
+    integrity.warning=integrity.cursor_says_complete&&!integrity.date_coverage_verified?'Cursor reached COMPLETE without one successful ingestion log for every planned date. Historical import must be treated as incomplete.':null;
+    return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,scope:allowed,counts:counts[0],integrity,progress:s?{status:s.status,next_date:s.cursor_value,dates_total:Array.isArray(dates)?dates.length:null,dates_completed:Array.isArray(dates)?(s.cursor_value==='COMPLETE'?dates.length:Math.max(0,dates.indexOf(s.cursor_value))):null,last_success_at:s.last_success_at,metadata:{plan_id:s.metadata?.plan_id,season_windows:s.metadata?.season_windows?.length||0,day_requests:s.metadata?.day_requests||0,month_requests:s.metadata?.month_requests||0,last_error:s.metadata?.last_error||null,last_batch_reason:s.metadata?.last_batch_reason||null,lease_until:s.metadata?.lease_until||null,last_date:s.metadata?.last_date||null}}:null,recent_runs:runs});
   }
   if (body.mode === 'basketball-history-plan') {
     try {
