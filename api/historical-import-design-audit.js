@@ -987,11 +987,42 @@ export default async function handler(req, res) {
       return parsed;
     };
     try {
-      const [parquet,splits,...firstRows]=await Promise.all([
+      const targetLeagues=[
+        {id:24,name:'Premier League',country:'England'},
+        {id:28,name:'Coupe de France',country:'France'},
+        {id:30,name:'Coppa Italia',country:'Italy'},
+        {id:53,name:'Championship',country:'England'},
+        {id:54,name:'League One',country:'England'},
+        {id:55,name:'League Two',country:'England'},
+        {id:56,name:'National League',country:'England'},
+        {id:58,name:'FA Cup',country:'England'},
+        {id:62,name:'National League Cup',country:'England'},
+        {id:64,name:'Indian Super League',country:'India'},
+        {id:65,name:'Liga MX',country:'Mexico'},
+        {id:106,name:'Welsh Cup',country:'Wales'},
+        {id:68107,name:'Liga de Expansión MX',country:'Mexico'},
+        {id:68108,name:'USL Championship',country:'USA'},
+        {id:43642,name:'FIFA Intercontinental Cup',country:'World'}
+      ];
+      const catalogueWhere=targetLeagues.map(league=>'"af_league_id"='+league.id).join(' OR ');
+      const [parquet,splits,catalogue,...firstRows]=await Promise.all([
         fetchJson('/parquet?dataset='+encodeURIComponent(dataset)),
         fetchJson('/splits?dataset='+encodeURIComponent(dataset)),
+        fetchJson('/filter?dataset='+encodeURIComponent(dataset)+'&config=league_catalogue&split=train&where='+encodeURIComponent(catalogueWhere)+'&offset=0&length=100'),
         ...configs.map(config=>fetchJson('/first-rows?dataset='+encodeURIComponent(dataset)+'&config='+encodeURIComponent(config)+'&split=train').catch(error=>({error:String(error.message||error),config})))
       ]);
+      const catalogueRows=(catalogue.rows||[]).map(item=>item.row||item);
+      const coverage=await Promise.all(targetLeagues.map(async target=>{
+        const source=catalogueRows.find(row=>Number(row.af_league_id)===target.id)||null;
+        if(!source||!source.in_dataset||source.dataset_league_id==null) return {...target,source_found:Boolean(source),in_dataset:Boolean(source?.in_dataset),history_status:source?.history_status||'not_in_dataset',dataset_league_id:source?.dataset_league_id??null,fixture_rows_2022_2025:0};
+        const where='"league_id"='+Number(source.dataset_league_id)+' AND "calendar_year">=2022 AND "calendar_year"<=2025 AND "is_played"=true';
+        const count=await fetchJson('/filter?dataset='+encodeURIComponent(dataset)+'&config=fixtures&split=train&where='+encodeURIComponent(where)+'&offset=0&length=1');
+        return {...target,source_found:true,in_dataset:true,dataset_league_id:Number(source.dataset_league_id),history_status:source.history_status,
+          source_min_season:source.min_season,source_max_season:source.max_season,present_years:source.present_years,
+          fixture_rows_2022_2025:Number(count.num_rows_total||0),filter_partial:Boolean(count.partial)};
+      }));
+      const catalogueCovered=coverage.filter(row=>row.in_dataset);
+      const fixtureCovered=coverage.filter(row=>row.fixture_rows_2022_2025>0);
       const tables=firstRows.map((result,index)=>({
         config:configs[index],
         error:result.error||null,
@@ -1005,6 +1036,7 @@ export default async function handler(req, res) {
         licence:'CC BY 4.0',
         source_description:'The exact Hugging Face source used by SportyBet_Agent_v2.ipynb. It combines API-Football and football-data.co.uk snapshots, reconciled by canonical match identity.',
         dataset_summary:{parquet_files:(parquet.parquet_files||[]).map(file=>({config:file.config,split:file.split,filename:file.filename,size:file.size})),splits:splits.splits||[]},
+        approved_competition_coverage:{target_count:targetLeagues.length,found_in_dataset:catalogueCovered.length,with_played_fixtures_2022_2025:fixtureCovered.length,played_fixture_rows_2022_2025:fixtureCovered.reduce((sum,row)=>sum+row.fixture_rows_2022_2025,0),leagues:coverage},
         tables,
         notes:[
           'Historical tables are downloadable directly without using Edge XI SportAPI credentials or quota.',
