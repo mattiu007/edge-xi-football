@@ -456,6 +456,7 @@ async function basketballHistoryHandler(sql, body, res) {
       await basketballSyncHandler(sql,{mode:'basketball-run',date,confirm:'START EDGE XI BASKETBALL SYNC'},fakeRes);
       const out=fakeRes.data||{};
       if (fakeRes.statusCode!==200 || !out.ok) {status='paused_error';reason=out.error||'basketball_date_sync_failed';break;}
+      if (out.date!==date) {status='paused_error';reason='provider_date_mismatch';break;}
       requests++;dayN=nextDay;monthN=nextMonth;seen+=Number(out.fixtures_validated||0);inserted+=Number(out.fixtures_inserted||0);updated+=Number(out.fixtures_updated||0);periodScores+=Number(out.period_scores_upserted||0);
       remD=out.rate_limits?.daily_remaining==null?null:Number(out.rate_limits.daily_remaining);
       remM=out.rate_limits?.monthly_remaining==null?null:Number(out.rate_limits.monthly_remaining);
