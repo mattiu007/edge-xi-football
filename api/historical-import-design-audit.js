@@ -687,10 +687,18 @@ async function saveTeamFixtures(sql, sportId, fixtures) {
   };
 }
 
-async function checkSeasonInDatabase(sql, sportId, season) {
+async function checkSeasonInDatabase(sql, sportId, season, providerFixtureIds) {
   const rows = await sql`
     SELECT
-      count(*) FILTER (WHERE f.status='finished')::int AS finished_fixtures,
+      (SELECT count(*)::int FROM public.fixtures all_fixtures
+       WHERE all_fixtures.sport_id=${sportId} AND all_fixtures.provider='sportapi'
+         AND all_fixtures.status='finished'
+         AND all_fixtures.competition_id IN (
+           SELECT id FROM public.competitions
+           WHERE sport_id=${sportId} AND provider='sportapi'
+             AND provider_competition_id=${season.league_id} AND season=${season.season}
+         )) AS season_finished_fixtures,
+      count(*) FILTER (WHERE f.status='finished')::int AS provider_fixtures_in_database,
       count(*) FILTER (WHERE f.status='finished' AND q.quarter_count=4)::int AS complete_quarter_fixtures
     FROM public.fixtures f
     LEFT JOIN (
@@ -701,20 +709,34 @@ async function checkSeasonInDatabase(sql, sportId, season) {
       GROUP BY fixture_id
     ) q ON q.fixture_id=f.id
     WHERE f.sport_id=${sportId} AND f.provider='sportapi'
+      AND f.provider_event_id=ANY(${providerFixtureIds}::text[])
       AND f.competition_id IN (
         SELECT id FROM public.competitions
         WHERE sport_id=${sportId} AND provider='sportapi'
           AND provider_competition_id=${season.league_id} AND season=${season.season}
       )
   `;
-  const finished = Number(rows[0]?.finished_fixtures || 0);
+  const seasonFinished = Number(rows[0]?.season_finished_fixtures || 0);
+  const providerFixtures = Number(rows[0]?.provider_fixtures_in_database || 0);
   const completeQuarters = Number(rows[0]?.complete_quarter_fixtures || 0);
-  return verifyBasketballSeasonCoverage({
+  const providerCountMatches = providerFixtureIds.length === Number(season.expected_played);
+  const report = verifyBasketballSeasonCoverage({
     expected_played: season.expected_played
-  }, Array.from({ length: finished }, (_, index) => ({
+  }, Array.from({ length: seasonFinished }, (_, index) => ({
     event_id: String(index),
     complete_quarters: index < completeQuarters
   })));
+  return {
+    ...report,
+    provider_fixture_ids: providerFixtureIds.length,
+    provider_fixtures_in_database: providerFixtures,
+    provider_fixture_count_matches: providerCountMatches,
+    complete: report.complete && providerCountMatches &&
+      providerFixtures === providerFixtureIds.length && seasonFinished === providerFixtureIds.length,
+    reason: !providerCountMatches ? 'provider_fixture_count_mismatch' :
+      providerFixtures !== providerFixtureIds.length ? 'provider_fixtures_not_all_persisted' :
+      seasonFinished !== providerFixtureIds.length ? 'database_contains_unmatched_season_fixtures' : report.reason
+  };
 }
 
 async function basketballSeasonImportHandler(sql, sportId, body, res) {
@@ -873,6 +895,9 @@ async function basketballSeasonImportHandler(sql, sportId, body, res) {
 
     const normalized = normalizeBasketballTeamSchedule(payload, job);
     const saved = await saveTeamFixtures(sql, sportId, normalized.fixtures);
+    const seasonKey = job.league_id + '|' + job.season;
+    const seasonFixtureIds = { ...(meta.season_fixture_ids || {}) };
+    seasonFixtureIds[seasonKey] = [...new Set([...(seasonFixtureIds[seasonKey] || []), ...normalized.fixtures.map(fixture => fixture.event_id)])];
     const runRows = await sql`
       INSERT INTO public.ingestion_runs(sport_id,provider,entity_type,window_start,window_end,status,
         records_seen,records_inserted,records_updated,started_at,finished_at)
@@ -889,7 +914,7 @@ async function basketballSeasonImportHandler(sql, sportId, body, res) {
     const lastTeamForSeason = nextIndex >= meta.jobs.length ||
       meta.jobs[nextIndex].league_id + '|' + meta.jobs[nextIndex].season !== season.key;
     if (lastTeamForSeason) {
-      const check = await checkSeasonInDatabase(sql, sportId, season);
+      const check = await checkSeasonInDatabase(sql, sportId, season, seasonFixtureIds[seasonKey] || []);
       seasonChecks = [...seasonChecks.filter(item => item.key !== season.key), {
         key: season.key, league_id: season.league_id, league_name: season.league_name,
         season: season.season, ...check
@@ -897,7 +922,7 @@ async function basketballSeasonImportHandler(sql, sportId, body, res) {
     }
 
     const next = {
-      ...meta, next_job_index: nextIndex, season_checks: seasonChecks,
+      ...meta, next_job_index: nextIndex, season_checks: seasonChecks, season_fixture_ids: seasonFixtureIds,
       daily_remaining: dailyRemaining, monthly_remaining: monthlyRemaining,
       last_team_id: job.team.id, last_team_name: job.team.name,
       last_season: job.season, last_provider_request_at: new Date().toISOString()
