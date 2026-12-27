@@ -1,7 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { auditOpenFootballDataset } from '../lib/open-football-dataset.js';
 import { inspectHfParquetSource, openHfParquet, readHfParquetRows } from '../lib/huggingface-football-source.js';
-import { runHfFootballFixtureImport } from '../lib/huggingface-football-import.js';
 import { buildBasketballSeasonJobs, normalizeBasketballTeamSchedule, verifyBasketballSeasonCoverage } from '../lib/basketball-season-import.js';
 
 export const config = { maxDuration: 60 };\n\nconst APPROVED_LEAGUE_IDS = ['24','28','30','53','54','55','56','58','62','64','65','86','106','68107','68108','43642'];
@@ -977,23 +976,6 @@ async function basketballSeasonImportHandler(sql, sportId, body, res) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
-  if (req.method === 'GET' && req.query?.source_import === 'fixtures') {
-    if (req.query?.confirm !== 'START EDGE XI HUGGINGFACE HISTORICAL IMPORT') {
-      return res.status(400).json({ok:false,error:'Exact Preview import confirmation required. No writes were made.'});
-    }
-    const connection=process.env.POSTGRES_URL||process.env.DATABASE_URL||process.env.NEON_DATABASE_URL;
-    if(!connection) return res.status(503).json({ok:false,error:'Preview database connection is unavailable.'});
-    try {
-      const sql=neon(connection);
-      const sports=await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;
-      if(!sports.length) return res.status(409).json({ok:false,error:'Football sport is not configured.'});
-      const result=await runHfFootballFixtureImport(sql,sports[0].id,findSeasonWindow);
-      return res.status(200).json(result);
-    } catch(error) {
-      console.error('Hugging Face football historical import failed',error);
-      return res.status(502).json({ok:false,read_only:false,database_writes:true,provider_requests:0,error:String(error.message||error).slice(0,1000)});
-    }
-  }
   if (req.method === 'GET' && req.query?.source_audit === 'parquet-sample') {
     try {
       const [fixturesFile,teamsFile,catalogueFile]=await Promise.all([
