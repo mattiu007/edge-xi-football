@@ -212,7 +212,7 @@ async function basketballSyncHandler(sql, body, res) {
     ]);
     return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,scope:[...allowed.keys()],counts:counts[0],sync_state:sync[0]||null,recent_runs:runs});
   }
-  const date = typeof body.date === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(body.date) ? body.date : new Date().toISOString().slice(0,10);
+  const date = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : new Date().toISOString().slice(0,10);
   if (body.mode === 'basketball-run' && body.confirm !== 'START EDGE XI BASKETBALL SYNC')
     return res.status(400).json({ok:false,error:'Basketball sync requires the exact explicit confirmation phrase.'});
   const key = process.env.SPORTAPI_KEY;
