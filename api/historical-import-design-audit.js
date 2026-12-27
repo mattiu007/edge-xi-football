@@ -15,7 +15,7 @@ const APPROVED_LEAGUES = [
   {id:'62',name:'National League Cup',country:'England'},
   {id:'64',name:'Indian Super League',country:'India'},
   {id:'65',name:'Liga MX',country:'Mexico'},
-  {id:'86',name:'Irish Cup',country:'Northern Ireland'},
+  {id:'86',name:'Irish Cup',country:'Northern Ireland',api_football_competition_id:'249',historical_import:'excluded',reason:'Known API-Football competition ID; intentionally excluded from this historical import scope.'},
   {id:'106',name:'Welsh Cup',country:'Wales'},
   {id:'68107',name:'Liga de Expansión MX',country:'Mexico'},
   {id:'68108',name:'USL Championship',country:'USA'},
@@ -1167,6 +1167,7 @@ export default async function handler(req, res) {
         ],
         sports,api_football_competition_candidates:candidates,
         existing_provider_rows:providerRows,provider_sync_state:syncState,
+        irish_cup_mapping:{sportapi_league_id:'86',api_football_competition_id:'249',status:'known_but_excluded',reason:'Irish Cup is deliberately excluded from the 15-league historical import plan; its exclusion is not a missing mapping.'},
         safety_note:'Read-only mapping preflight. No SportAPI requests and no database writes.'
       });
     }
