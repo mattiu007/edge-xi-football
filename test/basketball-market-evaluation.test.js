@@ -49,7 +49,8 @@ test('uses latest pre-event quote and rejects post-tip snapshots', () => {
     quote({ decimal_odds: 4.0, captured_at: '2025-01-01T20:01:00.000Z' })
   ] });
   assert.equal(report.quote_count, 1);
-  assert.equal(report.markets['full_game:home'].average_decimal_odds, 2.1);\n  assert.equal(report.markets['full_game:home'].losses, 1);
+  assert.equal(report.markets['full_game:home'].average_decimal_odds, 2.1);
+  assert.equal(report.markets['full_game:home'].losses, 1);
   assert.equal(report.rejected_after_start, 1);
 });
 
