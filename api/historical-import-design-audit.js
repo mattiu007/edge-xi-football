@@ -1089,6 +1089,25 @@ export default async function handler(req, res) {
       return res.status(502).json({ok:false,read_only:true,database_writes:0,sportapi_requests:0,error:String(error.message||error).slice(0,1000)});
     }
   }
+  if (req.method === 'GET' && req.query?.hf_import_preview === '1') {
+    res.setHeader('Cache-Control','no-store');
+    res.setHeader('Content-Type','application/json');
+    if (process.env.VERCEL_ENV !== 'preview')
+      return res.status(403).json({ok:false,error:'Hugging Face historical import preview is Preview-only.'});
+    const connection=process.env.POSTGRES_URL||process.env.DATABASE_URL||process.env.NEON_DATABASE_URL;
+    if(!connection) return res.status(503).json({ok:false,error:'Database connection is not configured.'});
+    try {
+      const sql=neon(connection);
+      const sportRows=await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;
+      if(!sportRows.length) return res.status(409).json({ok:false,error:'Football sport is not configured.'});
+      const {runHfFootballFixtureImport}=await import('../lib/huggingface-football-import.js');
+      const result=await runHfFootballFixtureImport(sql,sportRows[0].id,findSeasonWindow,{dryRun:true});
+      return res.status(200).json(result);
+    } catch(error) {
+      console.error('Edge XI Hugging Face dry-run failed',error);
+      return res.status(500).json({ok:false,read_only:true,database_writes:0,provider_requests:0,error:String(error.message||error).slice(0,800)});
+    }
+  }
   if (req.method !== 'POST') return res.status(405).json({ok:false,error:'POST required'});
   let body=req.body||{};
   if(typeof body==='string'){try{body=JSON.parse(body)}catch{body={}}}
