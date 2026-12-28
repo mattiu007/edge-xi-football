@@ -37,7 +37,7 @@ export default async function handler(req, res) {
                    WHEN f.home_score=f.away_score THEN 'D' ELSE 'L' END AS result
             FROM public.fixtures f CROSS JOIN selected s
             JOIN public.teams h ON h.id=CASE WHEN f.home_team_id=s.home_team_id THEN f.away_team_id ELSE f.home_team_id END
-            WHERE f.sport_id=s.sport_id AND f.provider='sportapi' AND f.status='finished'
+            WHERE f.sport_id=s.sport_id AND f.provider IN ('sportapi','sportsdataverse') AND f.status='finished'
               AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
               AND (f.home_team_id=s.home_team_id OR f.away_team_id=s.home_team_id)
               AND s.scheduled_at IS NOT NULL AND f.scheduled_at<s.scheduled_at
@@ -50,7 +50,7 @@ export default async function handler(req, res) {
                    WHEN f.home_score=f.away_score THEN 'D' ELSE 'L' END AS result
             FROM public.fixtures f CROSS JOIN selected s
             JOIN public.teams h ON h.id=CASE WHEN f.home_team_id=s.away_team_id THEN f.away_team_id ELSE f.home_team_id END
-            WHERE f.sport_id=s.sport_id AND f.provider='sportapi' AND f.status='finished'
+            WHERE f.sport_id=s.sport_id AND f.provider IN ('sportapi','sportsdataverse') AND f.status='finished'
               AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
               AND (f.home_team_id=s.away_team_id OR f.away_team_id=s.away_team_id)
               AND s.scheduled_at IS NOT NULL AND f.scheduled_at<s.scheduled_at
@@ -67,7 +67,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok:true,read_only:true,provider:fixture.provider,fixture,
         form:{home:formRows.filter(r=>String(r.team_id)===String(fixture.home_team_id)),away:formRows.filter(r=>String(r.team_id)===String(fixture.away_team_id))},
-        periods,evidence:{form_window:'Up to five strictly earlier completed fixtures per team',provider_filter:'sportapi',provider_requests:0,database_writes:0}
+        periods,evidence:{form_window:'Up to five strictly earlier completed fixtures per team',provider_filter:['sportapi','sportsdataverse'],provider_requests:0,database_writes:0}
       });
     }
     const limit = Math.min(100, Math.max(1, Number.parseInt(req.query?.limit || '30', 10) || 30));
