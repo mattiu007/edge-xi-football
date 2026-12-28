@@ -4,7 +4,8 @@ import {
   poissonDistribution,
   footballScoreProbabilities,
   forecastFootballMatch,
-  runFootballBacktest
+  runFootballBacktest,
+  buildFootballHistoryFeatures
 } from '../lib/football-models.js';
 
 test('Poisson distribution is normalized and non-negative', () => {
@@ -70,4 +71,23 @@ test('team and total goal-over probabilities are ordered and bounded', () => {
   for (const key of ['over_1_5','over_2_5','over_3_5','home_over_0_5','home_over_1_5','home_over_2_5','away_over_0_5','away_over_1_5','away_over_2_5']) {
     assert.ok(result[key] >= 0 && result[key] <= 1, key);
   }
+});
+
+test('football history features use the last five earlier matches and exclude simultaneous kickoffs', () => {
+  const rows = Array.from({ length: 7 }, (_, i) => ({
+    fixture_id: i + 1,
+    scheduled_at: new Date(Date.UTC(2025, 0, i < 2 ? 1 : i)).toISOString(),
+    competition_id: 1,
+    home_team_id: i === 0 || i === 1 ? 10 : 20 + i,
+    away_team_id: 99 + i,
+    home_score: i + 1,
+    away_score: 0
+  }));
+  const featured = buildFootballHistoryFeatures(rows);
+  assert.equal(featured[0].home_prior_games, 0);
+  assert.equal(featured[1].home_prior_games, 0, 'same-time match must not leak');
+  const last = featured.at(-1);
+  assert.equal(last.home_prior_games, 5);
+  assert.equal(last.home_prior_avg_for, 4);
+  assert.equal(last.competition_prior_games, 6);
 });
