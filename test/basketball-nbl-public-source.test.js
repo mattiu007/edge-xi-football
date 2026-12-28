@@ -34,12 +34,12 @@ test('rejects quarter sums that do not reconcile for a regulation-only result', 
   const results = [
     'match_id,season,match_status,home_team_id,home_team_name,home_score_string,away_team_id,away_team_name,away_score_string,match_time_utc,at_neutral_venue,extra_periods_used',
     '1002,2021-2022,COMPLETE,10,Home,90,20,Away,85,2022-01-02 09:00:00,0,0'
-  ].join('\\n');
+  ].join('\n');
   const boxes = [
     'match_id,home_away,score,full_score,p1_score,p2_score,p3_score,p4_score,ot_score',
     '1002,home,90,90,20,25,22,22,',
     '1002,away,85,85,19,21,20,24,'
-  ].join('\\n');
+  ].join('\n');
   const result = normalizeNblCsv(results,boxes);
   assert.equal(result.fixtures.length,1);
   assert.equal(result.fixtures[0].quarters,null);
@@ -50,12 +50,12 @@ test('allows quarter sums below final only when overtime is documented', () => {
   const results = [
     'match_id,season,match_status,home_team_id,home_team_name,home_score_string,away_team_id,away_team_name,away_score_string,match_time_utc,at_neutral_venue,extra_periods_used',
     '1003,2021-2022,COMPLETE,10,Home,94,20,Away,90,2022-01-03 09:00:00,0,1'
-  ].join('\\n');
+  ].join('\n');
   const boxes = [
     'match_id,home_away,score,full_score,p1_score,p2_score,p3_score,p4_score,ot_score',
     '1003,home,94,94,20,25,22,23,4',
     '1003,away,90,90,19,21,20,22,8'
-  ].join('\\n');
+  ].join('\n');
   const result = normalizeNblCsv(results,boxes);
   assert.deepEqual(result.fixtures[0].quarters,[[20,19],[25,21],[22,20],[23,22]]);
 });
