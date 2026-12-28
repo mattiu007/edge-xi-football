@@ -38,11 +38,11 @@ export default async function handler(req, res) {
         (SELECT count(*)::int FROM public.fixtures f WHERE f.sport_id=s.id) AS fixtures,
         (SELECT count(*)::int FROM public.predictions p JOIN public.fixtures f ON f.id=p.fixture_id WHERE f.sport_id=s.id AND p.published_at IS NOT NULL) AS published_predictions
         FROM public.sports s ORDER BY code`,
-      sql`SELECT count(*)::int AS period_scores, count(*) FILTER (WHERE p.is_final)::int AS completed_period_scores, count(DISTINCT p.fixture_id)::int AS fixtures_with_period_scores, count(*) FILTER (WHERE p.period_type='quarter')::int AS quarter_scores, count(*) FILTER (WHERE p.period_type='half')::int AS half_scores FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider='sportapi'`,
+      sql`SELECT count(*)::int AS period_scores, count(*) FILTER (WHERE p.is_final)::int AS completed_period_scores, count(DISTINCT p.fixture_id)::int AS fixtures_with_period_scores, count(*) FILTER (WHERE p.period_type='quarter')::int AS quarter_scores, count(*) FILTER (WHERE p.period_type='half')::int AS half_scores FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider IN ('sportapi','sportsdataverse')`,
       sql`WITH period_rows AS (
         SELECT f.id AS fixture_id,p.period_type,p.period_number,p.home_score,p.away_score,p.is_final
         FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id
-        WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider='sportapi'
+        WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider IN ('sportapi','sportsdataverse')
       ), second_half AS (
         SELECT fixture_id,'half'::text AS period_type,2::smallint AS period_number,
           sum(home_score) AS home_score,sum(away_score) AS away_score,
@@ -60,8 +60,8 @@ export default async function handler(req, res) {
       FROM all_periods GROUP BY period_type,period_number
       ORDER BY CASE period_type WHEN 'half' THEN 0 ELSE 1 END,period_number`,
 
-      sql`SELECT c.name AS competition,c.country,c.season,count(DISTINCT f.id)::int AS fixtures,count(DISTINCT f.id) FILTER (WHERE f.status='finished')::int AS finished_fixtures,count(DISTINCT p.fixture_id)::int AS fixtures_with_period_scores,count(p.id)::int AS period_scores FROM public.competitions c JOIN public.sports s ON s.id=c.sport_id LEFT JOIN public.fixtures f ON f.competition_id=c.id LEFT JOIN public.fixture_period_scores p ON p.fixture_id=f.id WHERE s.code='basketball' AND c.provider='sportapi' GROUP BY c.name,c.country,c.season ORDER BY c.season DESC,c.name`,
-      sql`WITH scored AS (SELECT f.id AS fixture_id,h.name AS team_name,p.period_type,p.home_score AS points_for,p.away_score AS points_against,p.is_final FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id JOIN public.teams h ON h.id=f.home_team_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider='sportapi' UNION ALL SELECT f.id,a.name,p.period_type,p.away_score,p.home_score,p.is_final FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id JOIN public.teams a ON a.id=f.away_team_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider='sportapi') SELECT team_name,count(DISTINCT fixture_id)::int AS games,count(*)::int AS completed_quarters,round(avg(points_for)::numeric,1) AS avg_points_for,round(avg(points_against)::numeric,1) AS avg_points_against,round(avg(points_for+points_against)::numeric,1) AS avg_total_points FROM scored WHERE period_type='quarter' AND is_final=true GROUP BY team_name HAVING count(*)>=4 ORDER BY avg_points_for DESC,completed_quarters DESC LIMIT 10`
+      sql`SELECT c.name AS competition,c.country,c.season,count(DISTINCT f.id)::int AS fixtures,count(DISTINCT f.id) FILTER (WHERE f.status='finished')::int AS finished_fixtures,count(DISTINCT p.fixture_id)::int AS fixtures_with_period_scores,count(p.id)::int AS period_scores FROM public.competitions c JOIN public.sports s ON s.id=c.sport_id LEFT JOIN public.fixtures f ON f.competition_id=c.id LEFT JOIN public.fixture_period_scores p ON p.fixture_id=f.id WHERE s.code='basketball' AND c.provider IN ('sportapi','sportsdataverse') GROUP BY c.name,c.country,c.season ORDER BY c.season DESC,c.name`,
+      sql`WITH scored AS (SELECT f.id AS fixture_id,h.name AS team_name,p.period_type,p.home_score AS points_for,p.away_score AS points_against,p.is_final FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id JOIN public.teams h ON h.id=f.home_team_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider IN ('sportapi','sportsdataverse') UNION ALL SELECT f.id,a.name,p.period_type,p.away_score,p.home_score,p.is_final FROM public.fixture_period_scores p JOIN public.fixtures f ON f.id=p.fixture_id JOIN public.teams a ON a.id=f.away_team_id WHERE f.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1) AND f.provider IN ('sportapi','sportsdataverse')) SELECT team_name,count(DISTINCT fixture_id)::int AS games,count(*)::int AS completed_quarters,round(avg(points_for)::numeric,1) AS avg_points_for,round(avg(points_against)::numeric,1) AS avg_points_against,round(avg(points_for+points_against)::numeric,1) AS avg_total_points FROM scored WHERE period_type='quarter' AND is_final=true GROUP BY team_name HAVING count(*)>=4 ORDER BY avg_points_for DESC,completed_quarters DESC LIMIT 10`
       ,sql`SELECT m.id AS market_id,m.market_code,m.period_scope,m.selection_scope,
         count(DISTINCT p.id)::int AS predictions,
         count(DISTINCT pr.id)::int AS settled,
@@ -112,7 +112,7 @@ async function basketballDataset(req, res, connection) {
         SELECT f.id, f.status, f.home_score, f.away_score, f.scheduled_at
         FROM public.fixtures f
         JOIN public.sports s ON s.id=f.sport_id
-        WHERE s.code='basketball' AND f.provider='sportapi'
+        WHERE s.code='basketball' AND f.provider IN ('sportapi','sportsdataverse')
       ), periods AS (
         SELECT p.fixture_id,
           count(*) FILTER (WHERE p.period_type='quarter' AND p.period_number BETWEEN 1 AND 4 AND p.is_final)::int AS completed_quarters,
@@ -154,7 +154,7 @@ async function basketballDataset(req, res, connection) {
         JOIN public.teams a ON a.id=f.away_team_id
         LEFT JOIN public.competitions c ON c.id=f.competition_id
         LEFT JOIN quarter_scores q ON q.fixture_id=f.id
-        WHERE s.code='basketball' AND f.provider='sportapi' AND f.status='finished'
+        WHERE s.code='basketball' AND f.provider IN ('sportapi','sportsdataverse') AND f.status='finished'
           AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
       )
       SELECT g.fixture_id, g.scheduled_at, g.competition, g.season, g.home_team, g.away_team,
@@ -181,7 +181,7 @@ async function basketballDataset(req, res, connection) {
             CASE WHEN (p.home_team_id=g.home_team_id AND p.home_score>p.away_score) OR (p.away_team_id=g.home_team_id AND p.away_score>p.home_score) THEN true ELSE false END AS won
           FROM public.fixtures p
           WHERE p.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1)
-            AND p.provider='sportapi' AND p.status='finished'
+            AND p.provider IN ('sportapi','sportsdataverse') AND p.status='finished'
             AND p.home_score IS NOT NULL AND p.away_score IS NOT NULL
             AND (p.home_team_id=g.home_team_id OR p.away_team_id=g.home_team_id)
             AND p.scheduled_at<g.scheduled_at
@@ -197,7 +197,7 @@ async function basketballDataset(req, res, connection) {
             CASE WHEN (p.home_team_id=g.away_team_id AND p.home_score>p.away_score) OR (p.away_team_id=g.away_team_id AND p.away_score>p.home_score) THEN true ELSE false END AS won
           FROM public.fixtures p
           WHERE p.sport_id=(SELECT id FROM public.sports WHERE code='basketball' LIMIT 1)
-            AND p.provider='sportapi' AND p.status='finished'
+            AND p.provider IN ('sportapi','sportsdataverse') AND p.status='finished'
             AND p.home_score IS NOT NULL AND p.away_score IS NOT NULL
             AND (p.home_team_id=g.away_team_id OR p.away_team_id=g.away_team_id)
             AND p.scheduled_at<g.scheduled_at
@@ -217,7 +217,7 @@ async function basketballDataset(req, res, connection) {
     const marketReadiness = marketReadinessRows[0] || { active_markets: 0, markets_with_lines: 0 };
     const governanceReport = buildBasketballGovernanceReport({ backtest, datasetRows, marketReadiness });
     return res.status(200).json({
-      ok: true, read_only: true, source: 'sportapi',
+      ok: true, read_only: true, source: 'preview_database', accepted_providers: ['sportapi','sportsdataverse'],
       summary: {
         ...summary,
         dataset_rows: datasetRows.length,
@@ -254,11 +254,11 @@ async function basketballReadinessDataset(req, res, connection) {
         team_games AS (
           SELECT f.home_team_id AS team_id,f.scheduled_at FROM public.fixtures f
           JOIN public.sports s ON s.id=f.sport_id
-          WHERE s.code='basketball' AND f.provider='sportapi' AND f.status='finished' AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
+          WHERE s.code='basketball' AND f.provider IN ('sportapi','sportsdataverse') AND f.status='finished' AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
           UNION ALL
           SELECT f.away_team_id,f.scheduled_at FROM public.fixtures f
           JOIN public.sports s ON s.id=f.sport_id
-          WHERE s.code='basketball' AND f.provider='sportapi' AND f.status='finished' AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
+          WHERE s.code='basketball' AND f.provider IN ('sportapi','sportsdataverse') AND f.status='finished' AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
         ),
         team_time AS (SELECT team_id,scheduled_at,count(*)::int AS games_at_time FROM team_games GROUP BY team_id,scheduled_at),
         prior AS (
@@ -274,7 +274,7 @@ async function basketballReadinessDataset(req, res, connection) {
           LEFT JOIN periods p ON p.fixture_id=f.id
           LEFT JOIN prior h ON h.team_id=f.home_team_id AND h.scheduled_at=f.scheduled_at
           LEFT JOIN prior a ON a.team_id=f.away_team_id AND a.scheduled_at=f.scheduled_at
-          WHERE s.code='basketball' AND f.provider='sportapi' AND f.status='finished'
+          WHERE s.code='basketball' AND f.provider IN ('sportapi','sportsdataverse') AND f.status='finished'
             AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
         )
         SELECT count(*)::int AS finished_games,
@@ -294,10 +294,10 @@ async function basketballReadinessDataset(req, res, connection) {
         ),
         team_games AS (
           SELECT f.home_team_id AS team_id,f.scheduled_at FROM public.fixtures f JOIN public.sports s ON s.id=f.sport_id
-          WHERE s.code='basketball' AND f.provider='sportapi' AND f.status='finished' AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
+          WHERE s.code='basketball' AND f.provider IN ('sportapi','sportsdataverse') AND f.status='finished' AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
           UNION ALL
           SELECT f.away_team_id,f.scheduled_at FROM public.fixtures f JOIN public.sports s ON s.id=f.sport_id
-          WHERE s.code='basketball' AND f.provider='sportapi' AND f.status='finished' AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
+          WHERE s.code='basketball' AND f.provider IN ('sportapi','sportsdataverse') AND f.status='finished' AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
         ),
         team_time AS (SELECT team_id,scheduled_at,count(*)::int AS games_at_time FROM team_games GROUP BY team_id,scheduled_at),
         prior AS (SELECT team_id,scheduled_at,coalesce(sum(games_at_time) OVER (
@@ -311,7 +311,7 @@ async function basketballReadinessDataset(req, res, connection) {
           LEFT JOIN periods p ON p.fixture_id=f.id
           LEFT JOIN prior h ON h.team_id=f.home_team_id AND h.scheduled_at=f.scheduled_at
           LEFT JOIN prior a ON a.team_id=f.away_team_id AND a.scheduled_at=f.scheduled_at
-          WHERE s.code='basketball' AND f.provider='sportapi' AND f.status='finished' AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
+          WHERE s.code='basketball' AND f.provider IN ('sportapi','sportsdataverse') AND f.status='finished' AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
         )
         SELECT c.name AS competition,t.season,count(*)::int AS finished_games,
           count(*) FILTER (WHERE t.quarter_rows=4 AND t.completed_quarters=4)::int AS complete_quarter_games,
