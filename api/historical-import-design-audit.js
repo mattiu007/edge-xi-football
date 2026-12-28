@@ -3,6 +3,7 @@ import { auditOpenFootballDataset } from '../lib/open-football-dataset.js';
 import { inspectHfParquetSource, openHfParquet, readHfParquetRows } from '../lib/huggingface-football-source.js';
 import { buildBasketballSeasonJobs, normalizeBasketballTeamSchedule, verifyBasketballSeasonCoverage } from '../lib/basketball-season-import.js';
 import { importOpenFootballSource, OPENFOOTBALL_IMPORT_CONFIRM, OPENFOOTBALL_IMPORT_RESOURCE, OPENFOOTBALL_IMPORT_SOURCES } from '../lib/openfootball-import.js';
+import { readNbaSeasonHistory, saveNbaSeasonHistory, validateNbaSeasonHistory } from '../lib/basketball-public-history.js';
 
 export const config = { maxDuration: 60 };
 
@@ -1284,6 +1285,88 @@ export default async function handler(req, res) {
           metadata=COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until'
           WHERE sport_id=${sportId} AND provider='huggingface' AND resource=${lockResource}
             AND metadata->>'lease_id'=${leaseId}`;
+      }
+    }
+    if (['basketball-public-nba-plan','basketball-public-nba-status','basketball-public-nba-run'].includes(body.mode)) {
+      if (process.env.VERCEL_ENV !== 'preview')
+        return res.status(403).json({ok:false,error:'Public basketball history import is Preview-only.'});
+      const sportRows = await sql`SELECT id FROM public.sports WHERE code='basketball' LIMIT 1`;
+      if (!sportRows.length) return res.status(409).json({ok:false,error:'Basketball sport is not configured.'});
+      const sportId = sportRows[0].id;
+      const resource = 'basketball_nba_sportsdataverse_' + String(body.season || '');
+      if (body.mode === 'basketball-public-nba-plan') {
+        const [counts, states] = await Promise.all([
+          sql`SELECT count(*) FILTER(WHERE status='finished')::int AS finished_fixtures,
+              count(*)::int AS total_fixtures
+            FROM public.fixtures WHERE sport_id=${sportId} AND provider='sportsdataverse'`,
+          sql`SELECT resource,status,cursor_value,metadata FROM public.provider_sync_state
+            WHERE sport_id=${sportId} AND provider='sportsdataverse'
+              AND resource LIKE 'basketball_nba_sportsdataverse_%' ORDER BY resource`
+        ]);
+        return res.status(200).json({
+          ok:true,read_only:true,database_writes:0,provider_requests:0,
+          source:'SportsDataverse ESPN NBA play-by-play',license:'CC BY 4.0',
+          seasons_available:Array.from({length:26},(_,index)=>2002+index),
+          existing_counts:counts[0],season_states:states,
+          note:'Plan only. Each season is read from the public Parquet release, validated, then imported idempotently into Preview.'
+        });
+      }
+      const season = Number(body.season);
+      if (!Number.isInteger(season) || season < 2002 || season > 2027)
+        return res.status(400).json({ok:false,error:'Choose an NBA season ending year from 2002 to 2027.'});
+      if (body.mode === 'basketball-public-nba-status') {
+        const [state, counts] = await Promise.all([
+          sql`SELECT status,cursor_value,last_success_at,last_attempt_at,metadata
+            FROM public.provider_sync_state WHERE sport_id=${sportId}
+              AND provider='sportsdataverse' AND resource=${resource}`,
+          sql`SELECT count(*) FILTER(WHERE f.status='finished')::int AS finished_fixtures,
+              count(p.id)::int AS period_score_rows
+            FROM public.fixtures f LEFT JOIN public.fixture_period_scores p ON p.fixture_id=f.id
+            WHERE f.sport_id=${sportId} AND f.provider='sportsdataverse'
+              AND f.season=${String(season)}`
+        ]);
+        return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,season,state:state[0]||null,counts:counts[0]});
+      }
+      if (body.confirm !== 'START EDGE XI NBA PUBLIC HISTORY IMPORT')
+        return res.status(400).json({ok:false,error:'The exact Preview confirmation phrase is required.'});
+      const existing = await sql`SELECT status,cursor_value,metadata FROM public.provider_sync_state
+        WHERE sport_id=${sportId} AND provider='sportsdataverse' AND resource=${resource}`;
+      if (existing[0]?.status === 'success' && existing[0]?.cursor_value === 'COMPLETE')
+        return res.status(200).json({ok:true,already_complete:true,season,metadata:existing[0].metadata});
+      const leaseId = Date.now() + '-' + Math.random().toString(36).slice(2);
+      const lock = await sql`
+        INSERT INTO public.provider_sync_state(sport_id,provider,resource,cursor_value,status,metadata,last_attempt_at)
+        VALUES(${sportId},'sportsdataverse',${resource},'0','running',
+          jsonb_build_object('lease_id',${leaseId}::text,'lease_until',(now()+interval '5 minutes')::text),now())
+        ON CONFLICT(sport_id,provider,resource) DO UPDATE SET status='running',last_attempt_at=now(),
+          metadata=COALESCE(public.provider_sync_state.metadata,'{}'::jsonb)||
+            jsonb_build_object('lease_id',${leaseId}::text,'lease_until',(now()+interval '5 minutes')::text)
+        WHERE public.provider_sync_state.metadata->>'lease_until' IS NULL
+          OR (public.provider_sync_state.metadata->>'lease_until')::timestamptz < now()
+        RETURNING sport_id`;
+      if (!lock.length) return res.status(409).json({ok:false,error:'Another NBA public-history season import is running.'});
+      try {
+        const result = await readNbaSeasonHistory(season);
+        const validation = validateNbaSeasonHistory(result);
+        if (!validation.ok) throw new Error('NBA public dataset did not pass validation: ' + validation.errors.slice(0,8).join(', '));
+        const saved = await saveNbaSeasonHistory(sql,sportId,result);
+        await sql`UPDATE public.provider_sync_state SET cursor_value='COMPLETE',status='success',
+          last_success_at=now(),last_attempt_at=now(),
+          metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||
+            ${JSON.stringify({season,source_rows:result.source_rows,fixtures:saved.fixtures,
+              fixtures_inserted:saved.fixtures_inserted,fixtures_updated:saved.fixtures_updated,
+              period_scores_upserted:saved.period_scores_upserted,license:result.license,
+              source_url:result.source_url,completed_at:new Date().toISOString()})}::jsonb
+          WHERE sport_id=${sportId} AND provider='sportsdataverse' AND resource=${resource}
+            AND metadata->>'lease_id'=${leaseId}`;
+        return res.status(200).json({ok:true,read_only:false,database_writes:true,...saved,source_rows:result.source_rows,source_url:result.source_url,license:result.license});
+      } catch (error) {
+        await sql`UPDATE public.provider_sync_state SET status='failed',last_attempt_at=now(),
+          metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||
+            jsonb_build_object('last_error',${String(error.message||error).slice(0,800)}::text)
+          WHERE sport_id=${sportId} AND provider='sportsdataverse' AND resource=${resource}
+            AND metadata->>'lease_id'=${leaseId}`;
+        return res.status(502).json({ok:false,read_only:false,database_writes:false,error:String(error.message||error).slice(0,800)});
       }
     }
     if (['basketball-season-plan','basketball-season-status','basketball-season-run'].includes(body.mode)) {
