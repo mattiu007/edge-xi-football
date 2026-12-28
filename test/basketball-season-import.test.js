@@ -52,3 +52,16 @@ test('refuses a potentially truncated 200-row team response', () => {
   const data = Array.from({ length: 200 }, (_, index) => game(index + 1, 10, 20));
   assert.throws(() => normalizeBasketballTeamSchedule({ success: true, count: 200, data }, plan.jobs[0]), /200-game API cap/);
 });
+
+test('imports only documented final statuses and excludes postponed or cancelled games', () => {
+  const plan = buildBasketballSeasonJobs([leaguePayload]);
+  const statuses = ['FT', 'AOT', 'POST', 'CANC', 'NS', 'Q1'];
+  const response = normalizeBasketballTeamSchedule({
+    success: true,
+    count: statuses.length,
+    data: statuses.map((status, index) => ({ ...game(index + 1, 10, 20), status }))
+  }, plan.jobs[0]);
+
+  assert.deepEqual(response.fixtures.map(fixture => fixture.status), ['FT', 'AOT']);
+  assert.deepEqual(response.fixtures.map(fixture => fixture.event_id), ['1', '2']);
+});
