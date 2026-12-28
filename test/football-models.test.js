@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  poissonDistribution,
+  footballScoreProbabilities,
+  forecastFootballMatch,
+  runFootballBacktest
+} from '../lib/football-models.js';
+
+test('Poisson distribution is normalized and non-negative', () => {
+  const probabilities = poissonDistribution(1.7);
+  assert.ok(probabilities.every(value => value >= 0 && value <= 1));
+  assert.ok(Math.abs(probabilities.reduce((sum, value) => sum + value, 0) - 1) < 1e-10);
+});
+
+test('score probabilities are bounded and coherent', () => {
+  const result = footballScoreProbabilities(1.5, 1.1);
+  assert.ok(Math.abs(result.home_win + result.draw + result.away_win - 1) < 1e-10);
+  for (const key of ['over_2_5','btts_yes']) assert.ok(result[key] >= 0 && result[key] <= 1);
+});
+
+test('forecast uses prior team and competition rates', () => {
+  const result = forecastFootballMatch({
+    home_prior_avg_for: 1.8, home_prior_avg_against: 0.9,
+    away_prior_avg_for: 1.2, away_prior_avg_against: 1.6,
+    competition_home_avg: 1.5, competition_away_avg: 1.1
+  });
+  assert.ok(result);
+  assert.ok(result.expected_home_goals > result.expected_away_goals);
+  assert.ok(result.home_win + result.draw + result.away_win > 0.999999);
+});
+
+test('backtest is chronological and does not publish', () => {
+  const rows = Array.from({ length: 180 }, (_, index) => ({
+    scheduled_at: new Date(Date.UTC(2022, 0, 1 + index)).toISOString(),
+    competition: 'Test League',
+    home_prior_games: 5, away_prior_games: 5, competition_prior_games: 50,
+    home_prior_avg_for: 1.7, home_prior_avg_against: 0.9,
+    away_prior_avg_for: 1.0, away_prior_avg_against: 1.5,
+    competition_home_avg: 1.5, competition_away_avg: 1.1,
+    home_score: index % 3 === 0 ? 2 : 1,
+    away_score: index % 3 === 1 ? 2 : 0
+  }));
+  const result = runFootballBacktest(rows);
+  assert.equal(result.status, 'evaluated');
+  assert.equal(result.train_rows, 144);
+  assert.equal(result.test_rows, 36);
+  assert.equal(result.governance.publish_allowed, false);
+  assert.equal(result.markets.roi_available, false);
+});
+
+test('backtest blocks small samples', () => {
+  const result = runFootballBacktest([]);
+  assert.equal(result.status, 'insufficient_data');
+  assert.equal(result.governance, undefined);
+});
