@@ -71,7 +71,8 @@ test('backtest is chronological and does not publish', () => {
   assert.ok(result.validation_rows > 0);
   assert.ok([0,2,4,6,8,12,20,40,80].includes(result.selected_shrinkage));
   assert.equal(result.governance.publish_allowed, false);
-  assert.equal(result.markets.roi_available, false);
+  assert.equal(result.markets.probability_only, true);
+  assert.equal(Object.hasOwn(result.markets, 'odds_snapshots'), false);
   assert.equal(result.metrics.calibration.home_win.samples, result.test_rows);
   assert.ok(result.metrics.calibration.home_win.expected_calibration_error >= 0);
   assert.equal(result.metrics.calibration.home_win.bins.reduce((sum, bin) => sum + bin.samples, 0), result.test_rows);
