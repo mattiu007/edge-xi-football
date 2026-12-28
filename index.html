@@ -40,11 +40,16 @@
 <section id="page-performance" class="hidden"><h2 class="section-title">Model performance</h2><p class="section-copy">Settled results only. Returns remain blank until verified settlement records exist.</p><details class="panel"><summary><b>Model governance</b><span class="sub">Registry approval and publication controls</span></summary><div class="grid" id="model-governance-metrics" style="margin-top:12px"><div class="empty">Loading registry assessment…</div></div><div class="list" id="model-governance-list" style="margin-top:12px"><div class="empty">Loading model versions…</div></div><p class="notice">An active database flag alone never authorizes publication. Every model must pass chronological evaluation, calibration, market evaluation and leakage checks.</p></details><div class="grid" id="performance-metrics"><div class="metric"><label>Settled</label><strong>—</strong></div><div class="metric"><label>Wins</label><strong>—</strong></div><div class="metric"><label>Losses</label><strong>—</strong></div><div class="metric"><label>Net units</label><strong>—</strong></div></div><div class="panel"><h2>By market</h2><div id="market-performance" class="empty">No settled performance loaded.</div></div><div class="panel"><h2>Recent settlements</h2><div id="settlement-list" class="empty">No settled results loaded.</div></div></section>
 <section id="page-data" class="hidden"><h2 class="section-title">Data health</h2><p class="section-copy">Read-only database and ingestion status. Catalogue counts are not the same as fixture coverage.</p><div class="grid" id="data-metrics"></div><div class="panel"><h2>Fixture status distribution</h2><div id="status-breakdown" class="list empty">Loading…</div></div><div class="panel"><h2>Provider sync activity</h2><div id="sync-list" class="list empty">Loading…</div></div><details class="panel" id="hf-import-tools">
 <summary><b>Football historical import · Hugging Face</b><span class="sub">Preview-only · read-only dry run</span></summary>
-<p class="notice">Checks the historical dataset against the current football competition, season and team mappings. This Preview-only check makes no database writes and no SportAPI requests.</p>
+<p class="notice">The historical source was fully audited. Import runs only against the Preview database, in resumable 5,000-row batches. It uses no SportAPI quota. The ingest token is sent over HTTPS in the request body and is not saved in the browser.</p>
 <div class="formrow" style="display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0">
 <button class="filter" id="hf-import-preview" type="button">Run read-only preview</button>
 </div>
-<div id="hf-import-result" class="empty" aria-live="polite">Run the preview to inspect the first source batch.</div>
+<div class="formrow" style="display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0">
+<input id="hf-import-token" type="password" autocomplete="off" placeholder="Preview ingest token" aria-label="Preview ingest token" style="min-width:220px;flex:1">
+<button class="filter" id="hf-import-run" type="button">Start / continue import</button>
+<button class="filter" id="hf-import-stop" type="button" disabled>Pause</button>
+</div>
+<div id="hf-import-result" class="empty" aria-live="polite">Run the read-only preview or enter the Preview ingest token to start the authorized import.</div>
 </details>
 </section>
 <section id="page-coverage" class="hidden"><h2 class="section-title">Historical data coverage</h2><p class="section-copy">A read-only view of catalogue depth versus actual ingested fixtures. A competition in the catalogue is not evidence that its historical matches are available.</p><div class="grid" id="coverage-metrics"><div class="metric"><label>Competitions</label><strong>—</strong></div><div class="metric"><label>Competitions with fixtures</label><strong>—</strong></div><div class="metric"><label>Fixtures</label><strong>—</strong></div><div class="metric"><label>Coverage ratio</label><strong>—</strong></div></div><div class="panel"><div class="panelhead"><h2>Coverage by sport, provider and season</h2><span class="sub" id="coverage-updated">Live database query</span></div><div class="tablewrap"><table class="data-table"><thead><tr><th>Sport</th><th>Provider</th><th>Season</th><th>Competitions</th><th>With fixtures</th><th>Fixtures</th><th>First fixture</th><th>Latest fixture</th></tr></thead><tbody id="coverage-list"><tr><td colspan="8" class="muted">Select Data coverage to load.</td></tr></tbody></table></div></div><div class="panel"><h2>Fixture statuses by provider</h2><div class="list" id="coverage-statuses"><div class="empty">Select Data coverage to load.</div></div></div></section><section id="page-basketball" class="hidden">
@@ -284,5 +289,32 @@ async function runHfImportPreview(){
  finally{button.disabled=false;button.textContent='Run read-only preview'}
 }
 $('#hf-import-preview').addEventListener('click',runHfImportPreview);
+let hfImportStopRequested=false,hfImportRunning=false;
+async function runHfImport(){
+ const tokenInput=$('#hf-import-token'),runButton=$('#hf-import-run'),stopButton=$('#hf-import-stop'),out=$('#hf-import-result');
+ const token=tokenInput.value.trim();
+ if(!token){out.textContent='Enter the Preview ingest token to authorize the import. The token is not stored.';tokenInput.focus();return}
+ if(hfImportRunning)return;
+ hfImportRunning=true;hfImportStopRequested=false;runButton.disabled=true;stopButton.disabled=false;runButton.textContent='Import running…';
+ let completedThisSession=0;
+ try{
+  while(!hfImportStopRequested&&completedThisSession<20){
+   const response=await fetch('/api/historical-import-design-audit',{method:'POST',headers:{'content-type':'application/json',accept:'application/json'},body:JSON.stringify({token,mode:'hf-football-import-run',confirm:'START EDGE XI HUGGINGFACE FOOTBALL IMPORT'}),cache:'no-store'});
+   const data=await response.json();
+   if(!response.ok||!data.ok)throw new Error(data.error||'Import batch failed');
+   completedThisSession++;
+   const progress=Number(data.progress_percent??0),rows=Number(data.rows_scanned??0),total=Number(data.total_source_rows??673966);
+   out.innerHTML='<div class="grid" style="margin:10px 0"><div class="metric"><label>Source rows processed</label><strong>'+num(rows)+' / '+num(total)+'</strong></div><div class="metric"><label>Progress</label><strong>'+progress.toFixed(2)+'%</strong></div><div class="metric"><label>Fixtures inserted</label><strong>'+num(data.fixtures_inserted??0)+'</strong></div><div class="metric"><label>Fixtures updated</label><strong>'+num(data.fixtures_updated??0)+'</strong></div></div><p class="notice">This session: '+completedThisSession+' batch(es) · '+num(data.provider_requests??0)+' SportAPI requests · '+esc(data.status||'running')+'.</p>';
+   if(data.blocked){out.insertAdjacentHTML('beforeend','<p class="notice">Import paused because '+num(data.unresolved_mappings)+' mappings need review. Cursor has not advanced past the blocked batch.</p>');break}
+   if(data.complete){out.insertAdjacentHTML('beforeend','<p class="notice">Historical import complete. All source rows have been processed.</p>');tokenInput.value='';break}
+   if(!data.ok)throw new Error(data.error||'Import batch did not complete');
+  }
+  if(!hfImportStopRequested&&completedThisSession>=20)out.insertAdjacentHTML('beforeend','<p class="notice">Safety pause after 20 batches. Select Start / continue import to resume from the saved cursor.</p>');
+  if(hfImportStopRequested)out.insertAdjacentHTML('beforeend','<p class="notice">Paused. Progress is saved. Select Start / continue import to resume.</p>');
+ }catch(error){out.insertAdjacentHTML('beforeend','<p class="notice">Import stopped: '+esc(error.message)+'. Any completed batches remain saved; retry to resume.</p>')}
+ finally{hfImportRunning=false;runButton.disabled=false;stopButton.disabled=true;runButton.textContent='Start / continue import'}
+}
+$('#hf-import-run').addEventListener('click',runHfImport);
+$('#hf-import-stop').addEventListener('click',()=>{hfImportStopRequested=true;$('#hf-import-stop').disabled=true});
 function tick(){const d=new Date();$('#clock').textContent=d.toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}tick();setInterval(tick,30000);loadOverview();
 </script></body></html>
