@@ -1,0 +1,61 @@
+# Basketball historical data acquisition
+
+Status date: 2026-12-28. Scope: NBA, NBL Australia, EuroLeague and EuroCup only.
+
+This document separates source discovery from data actually present in Edge XI. A source being public or having a claimed historical count does not mean those rows have been acquired, licensed for this product, normalized, validated or imported.
+
+## Current Edge XI Preview baseline
+
+The Neon Preview database currently contains 19 basketball fixtures: 8 finished, 1 live and 10 scheduled. The 8 finished fixtures all have four quarter-score rows. Current league distribution is NBA 16 fixtures and NBL 3; EuroLeague and EuroCup have no fixtures. The 23 basketball markets are configured, but market configuration is not historical training coverage.
+
+The previous 1,196-date importer marked COMPLETE despite only 19 distinct basketball fixtures. Its completion state is not evidence of historical coverage. Do not reuse that completion flag or resume that importer. The replacement team/season importer must be validated before any provider calls or writes.
+
+## Source assessment
+
+### NBA
+
+- SportsDataverse `hoopR-nba-stats-data` publishes season-level schedules, play-by-play and team box-score datasets. Team box-score coverage is documented for seasons 1997–2027, with per-season files and game identifiers.
+- Its data is marked CC BY 4.0 by SportsDataverse. Attribution is required. The license note expressly does not grant rights held by upstream sources.
+- The team box-score table documents final points and team statistics, but not Q1–Q4 point totals. Quarter totals must be derived from validated play-by-play period scores or sourced from a dedicated period box-score dataset. Do not fabricate quarter scores from final scores.
+- Candidate acquisition order: schedule master for stable game identity; team box scores for final scores; play-by-play for quarter reconstruction, with game-by-game reconciliation against final scores. Retain source attribution and dataset/version metadata.
+
+### NBL Australia
+
+- The `nblR` package documentation reports 7,410 match results since 1979.
+- Team box-score data is documented from 2015–16 onward (2,146 team rows in the published example) and includes period 1–4 points and overtime points.
+- The package code is GPL-3. That does not by itself establish a licence for the underlying NBL match data. Confirm data reuse rights before copying the records into a commercial product.
+- Pre-2015–16 results can support full-game results only if rights are confirmed; do not claim quarter-score coverage for those seasons.
+
+### EuroLeague and EuroCup
+
+- The `McNews11/euroleague-open-data` repository is unofficial and says only E2024, E2025, U2024 and U2025 are loaded. Its advertised 52-season / 12,122-game coverage is a measured upstream/API inventory, not a completed local backfill.
+- Its README says the full backfill has not started. Its disclaimer says the underlying match data belongs to EuroLeague Basketball and its data partners; the repository's MIT code licence does not license the match data. Commercial use may require a licence.
+- Its API notes report quarter/period inconsistencies in about 40% of games for certain period arrays. Those arrays cannot be accepted blindly.
+- Do not import this repository's match data into Edge XI or distribute it without documented rights. It can guide schema design and data-quality tests only.
+
+## Acquisition and validation rules
+
+1. Keep each sport and provider source isolated. All development writes remain Preview-only.
+2. Preserve source, source record ID, source season, source update/version and original raw payload or an auditable raw-file reference.
+3. Deduplicate on canonical competition + source game ID. Reject conflicting team identity, date, final score or period score rather than silently overwriting.
+4. Validate each game: completed status, distinct home/away teams, plausible final scores, exactly four regulation quarter scores where available, and quarter sums reconcile to regulation score. Store overtime separately; full-game totals include overtime, while second-half regulation is Q3+Q4 only.
+5. A season is complete only when the source's expected played-game count is reconciled against distinct completed fixtures and period-score completeness is reported separately. A schedule row count alone is not proof of finished results.
+6. Build chronological train/validation/test partitions by game date. Never let a game's result or future games enter its own features.
+7. Do not spend SportAPI quota until the broken historical importer has been traced and a dry-run demonstrates that each request creates new, correctly keyed historical fixtures rather than repeatedly updating the same current fixtures.
+8. Do not start a Neon write/import until the Preview-only app authorization and the required explicit confirmation phrase are supplied through the secure app flow.
+
+## Immediate implementation order
+
+1. Use SportsDataverse NBA schedules, team box scores and period/play-by-play data to build a local normalized candidate set, then reconcile game counts and quarter totals.
+2. Resolve NBL data rights and acquire the historical results plus 2015–16 onward quarter scores.
+3. Obtain an authorised EuroLeague/EuroCup historical feed or written data licence. Until then, leave those competitions explicitly marked as history-unavailable rather than silently treating four loaded seasons in an unofficial research repository as a complete source.
+4. Only after source validation, stage resumable Preview batches and compare inserted vs updated counts after every batch.
+
+## References
+
+- SportsDataverse NBA dataset and CC BY 4.0 terms: https://github.com/sportsdataverse/hoopR-nba-stats-data
+- SportsDataverse NBA team box-score coverage and schema: https://github.com/sportsdataverse/hoopR-nba-stats-data/blob/main/docs/datasets/team_boxscores.md
+- nblR historical match results and period-score fields: https://jaseziv.github.io/nblR/articles/using-nblR.html
+- nblR package licence (GPL-3; package code licence is not a data licence): https://github.com/JaseZiv/nblR
+- EuroLeague / EuroCup open-data coverage and data-rights disclaimer: https://github.com/McNews11/euroleague-open-data
+- EuroLeague / EuroCup API notes and period-data quality caveats: https://github.com/McNews11/euroleague-open-data/blob/main/docs/api-notes.md
