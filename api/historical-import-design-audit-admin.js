@@ -36,7 +36,7 @@ export default function handler(req,res){
 <button id="openDatasetAudit" type="button">Inspect original historical source</button>
 <pre id="openDatasetOutput">Not run yet.</pre></div>
 <div class="panel"><h2>Historical fixture importer</h2>
-<p class="muted">The original date-by-date SportAPI importer is paused. Its run endpoint now rejects execution while we migrate historical collection to public bulk datasets. Plan and status checks remain read-only.</p>
+<p class="muted">The legacy date-by-date SportAPI football importer is retired and disabled. Its 59 recorded batches consumed 292 requests but returned zero fixtures. Do not resume it; use public bulk historical datasets. Plan and status checks remain read-only.</p>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="importPlan" type="button">Check importer plan</button><button id="importStatus" type="button">Check import progress</button></div>
 <p><label for="confirmImport">To authorize writes, type exactly: START EDGE XI HISTORICAL IMPORT</label><br><input id="confirmImport" autocomplete="off" placeholder="Exact confirmation phrase"></p>
 <button id="startImport" type="button" disabled>Paused: source migration in progress</button>
