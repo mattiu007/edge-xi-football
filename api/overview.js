@@ -10,6 +10,7 @@ const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json
 export default async function handler(req, res) {
   Object.entries(headers).forEach(([k, v]) => res.setHeader(k, v));
   if (req.method !== 'GET') return res.status(405).json({ ok: false, error: 'GET required' });
+  if (req.query?.dataset === 'football-catalogue') return footballCatalogueDataset(req, res);
   const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
   if (req.query?.dataset === 'basketball') return basketballDataset(req, res, connection);
@@ -494,5 +495,71 @@ async function footballModelDataset(req, res, connection) {
   } catch (error) {
     console.error('Edge XI football model evaluation failed', error);
     return res.status(500).json({ ok: false, error: 'Could not run football model evaluation' });
+  }
+}
+
+
+async function footballCatalogueDataset(req, res) {
+  const key = process.env.SPORTAPI_KEY;
+  if (!key) return res.status(503).json({ ok: false, error: 'Football data provider is not configured.' });
+  try {
+    const response = await fetch('https://sportapi.ai/api/leagues', {
+      headers: { 'X-Api-Key': key, Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) {
+      return res.status(502).json({
+        ok: false,
+        error: 'Football competition catalogue request failed.',
+        provider_status: response.status,
+        read_only: true,
+        database_writes: 0
+      });
+    }
+    const payload = await response.json();
+    const groups = Array.isArray(payload?.data) ? payload.data : [];
+    if (payload?.success === false || !groups.length) {
+      return res.status(502).json({
+        ok: false,
+        error: 'Football provider returned an unexpected catalogue format.',
+        read_only: true,
+        database_writes: 0
+      });
+    }
+    const competitions = groups.flatMap(group => {
+      const country = group.country || group.name || 'International';
+      const geo = group.geo || null;
+      const entries = Array.isArray(group.leagues) ? group.leagues : [];
+      return entries.map(league => ({
+        id: String(league.id ?? ''),
+        name: String(league.name ?? ''),
+        country,
+        geo: league.geo || geo,
+        domestic: league.domestic ?? null,
+        has_standings: league.has_standings ?? null,
+        has_fixtures: league.has_fixtures ?? null,
+        fixtures_count: Number.isFinite(Number(league.fixtures_count)) ? Number(league.fixtures_count) : null,
+        teams_count: Number.isFinite(Number(league.teams_count)) ? Number(league.teams_count) : null
+      })).filter(league => league.id && league.name);
+    });
+    const unique = [...new Map(competitions.map(item => [item.id, item])).values()];
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    return res.status(200).json({
+      ok: true,
+      read_only: true,
+      source: 'SportAPI.ai GET /api/leagues',
+      provider_requests: 1,
+      database_writes: 0,
+      countries: groups.length,
+      competition_count: unique.length,
+      competitions: unique,
+      rate_limits: {
+        daily_remaining: response.headers.get('x-ratelimit-remaining'),
+        monthly_remaining: response.headers.get('x-ratelimit-month-remaining')
+      }
+    });
+  } catch (error) {
+    console.error('Edge XI football catalogue request failed', error);
+    return res.status(502).json({ ok: false, error: 'Could not load the football competition catalogue.', read_only: true, database_writes: 0 });
   }
 }
