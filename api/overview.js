@@ -476,8 +476,8 @@ async function footballModelDataset(req, res, connection) {
       evaluation,
       model: {
         name: 'Edge XI Football Poisson Baseline',
-        version: '0.1.0-research',
-        features: ['last five completed matches for each team','competition scoring rates before kickoff'],
+        version: '0.2.0-research',
+        features: ['last five completed matches for each team','competition scoring rates before kickoff','shrinkage tuned on an earlier chronological validation slice'],
         targets: ['1X2','Over 2.5 goals','Both teams to score'],
         temporal_rule: 'Only strictly earlier kickoff times contribute to team and competition features.',
         lifecycle: 'research',
