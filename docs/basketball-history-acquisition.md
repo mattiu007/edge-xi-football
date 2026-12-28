@@ -16,13 +16,14 @@ The previous 1,196-date importer marked COMPLETE despite only 19 distinct basket
 
 - SportsDataverse `hoopR-nba-data` publishes ESPN play-by-play Parquet releases for seasons 2002–2027 (2027 is the current partial season). The release contains 25 season files; the 26 Parquet assets enumerated in the current release total about 609 MB. The play-by-play schema includes game ID, date/time, period number, cumulative home/away scores, team IDs, season type and `score_source`.
 - Its data is marked CC BY 4.0 by SportsDataverse. Attribution is required. The license note expressly does not grant rights held by upstream sources.
-- The team box-score table documents final points and team statistics, but not Q1–Q4 point totals. Quarter totals must be derived from validated play-by-play period scores or sourced from a dedicated period box-score dataset. Do not fabricate quarter scores from final scores.
-- Candidate acquisition order: schedule master for stable game identity; team box scores for final scores; play-by-play for quarter reconstruction, with game-by-game reconciliation against final scores. Retain source attribution and dataset/version metadata.
+- A Preview-only NBA importer is implemented in `lib/basketball-public-history.js`. It reads public Parquet in row chunks while retaining cross-chunk game state, derives Q1–Q4 from cumulative period-end scores, keeps overtime in the final score, and accepts only `rebuilt` or `patched` score sources. It includes regular season, playoffs, play-in and NBA Cup final season types, excluding preseason, All-Star and international games.
+- The importer writes with provider `sportsdataverse`, keeps ESPN IDs separate from SportAPI IDs, stores four quarter rows and two half rows, and is idempotent. A Preview-only route and admin controls require the ingest token and exact phrase `START EDGE XI NBA PUBLIC HISTORY IMPORT`. No NBA public-history import has been run yet.
 
 ### NBL Australia
 
-- The `nblR` package documentation reports 7,410 match results since 1979.
-- Team box-score data is documented from 2015–16 onward (2,146 team rows in the published example) and includes period 1–4 points and overtime points.
+- The `nblR` source publishes `results_wide.csv` (about 2.0 MB) with 7,410 match rows since 1979. Its documented columns include match ID, season, completion status, home/away team IDs and names, final scores, neutral-site flag, overtime count and UTC match time.
+- It also publishes `box_team.csv` (about 1.0 MB) with 2,146 team rows for 1,073 matches from 2015–16 onward. It includes `match_id`, `home_away`, final score, `p1_score`–`p4_score` and `ot_score`. The older results file can only support full-game results, not quarter totals.
+- A read-only NBL CSV parser and Preview audit endpoint are implemented in `lib/basketball-nbl-public-source.js`. They join by match ID, validate full scores and quarter sums, and report full-game-only versus quarter-complete coverage. No NBL records are written while data reuse rights remain unverified.
 - The package code is GPL-3. That does not by itself establish a licence for the underlying NBL match data. Confirm data reuse rights before copying the records into a commercial product.
 - Pre-2015–16 results can support full-game results only if rights are confirmed; do not claim quarter-score coverage for those seasons.
 
@@ -46,8 +47,8 @@ The previous 1,196-date importer marked COMPLETE despite only 19 distinct basket
 
 ## Immediate implementation order
 
-1. Use SportsDataverse NBA schedules, team box scores and period/play-by-play data to build a local normalized candidate set, then reconcile game counts and quarter totals.
-2. Resolve NBL data rights and acquire the historical results plus 2015–16 onward quarter scores.
+1. Deploy the NBA importer on the isolated Preview branch, run its read-only season plan, then import one season at a time from 2002–2027 with the exact Preview confirmation. Reconcile inserts and quarter coverage after each season.
+2. Run the read-only NBL CSV audit in Preview to obtain exact row and quarter coverage. Confirm NBL data reuse rights before adding a write path; once cleared, import full-game results since 1979 and Q1–Q4 from 2015–16 onward.
 3. Obtain an authorised EuroLeague/EuroCup historical feed or written data licence. Until then, leave those competitions explicitly marked as history-unavailable rather than silently treating four loaded seasons in an unofficial research repository as a complete source.
 4. Only after source validation, stage resumable Preview batches and compare inserted vs updated counts after every batch.
 
