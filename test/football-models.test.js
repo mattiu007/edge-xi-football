@@ -45,6 +45,8 @@ test('backtest is chronological and does not publish', () => {
   assert.equal(result.status, 'evaluated');
   assert.equal(result.train_rows, 144);
   assert.equal(result.test_rows, 36);
+  assert.ok(result.validation_rows > 0);
+  assert.ok([0,2,4,6,8,12,20,40,80].includes(result.selected_shrinkage));
   assert.equal(result.governance.publish_allowed, false);
   assert.equal(result.markets.roi_available, false);
 });
