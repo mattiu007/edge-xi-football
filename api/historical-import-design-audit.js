@@ -1106,12 +1106,15 @@ export default async function handler(req, res) {
             FROM public.provider_sync_state
             WHERE sport_id=${sportRows[0].id} AND provider='huggingface'
               AND resource='football_historical_fixtures'`,
-        sql`SELECT count(*) FILTER(WHERE provider IN ('api-football','football-data-hf'))::int AS imported_fixtures
+        sql`SELECT
+              count(*) FILTER(WHERE raw_data->>'source_dataset'='eatpizzanot/soccer-dataset')::int AS imported_fixtures,
+              count(*) FILTER(WHERE raw_data->>'source_dataset'='eatpizzanot/soccer-dataset' AND provider='api-football')::int AS api_football_matched_fixtures,
+              count(*) FILTER(WHERE raw_data->>'source_dataset'='eatpizzanot/soccer-dataset' AND provider='football-data-hf')::int AS hf_only_fixtures
             FROM public.fixtures WHERE sport_id=${sportRows[0].id}`
       ]);
       return res.status(200).json({
         ok:true,read_only:true,database_writes:0,provider_requests:0,
-        state:state[0]||null,counts:counts[0]||{imported_fixtures:0}
+        state:state[0]||null,counts:counts[0]||{imported_fixtures:0,api_football_matched_fixtures:0,hf_only_fixtures:0}
       });
     }
     if (body.mode === 'hf-football-import-run') {
