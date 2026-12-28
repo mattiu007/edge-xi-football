@@ -10,7 +10,7 @@ function row(period, order, home, away, extra = {}) {
     home_score: home, away_score: away,
     home_team_id: 1, home_team_name: 'Home', home_team_abbrev: 'HOM',
     away_team_id: 2, away_team_name: 'Away', away_team_abbrev: 'AWY',
-    score_source: 'rebuilt', ...extra
+    score_source: 'rebuilt', season_type: 2, ...extra
   };
 }
 
