@@ -1103,7 +1103,9 @@ export default async function handler(req, res) {
       const {runHfFootballFixtureImport}=await import('../lib/huggingface-football-import.js');
       const requestedStart=Number(req.query?.row_start||0);
       const startCursor=Number.isSafeInteger(requestedStart)&&requestedStart>=0?Math.min(requestedStart,673966):0;
-      const result=await runHfFootballFixtureImport(sql,sportRows[0].id,findSeasonWindow,{dryRun:true,startCursor});
+      const requestedRows=Number(req.query?.row_count||50000);
+      const rowLimit=Number.isSafeInteger(requestedRows)?Math.min(50000,Math.max(5000,requestedRows)):50000;
+      const result=await runHfFootballFixtureImport(sql,sportRows[0].id,findSeasonWindow,{dryRun:true,startCursor,rowLimit});
       return res.status(200).json(result);
     } catch(error) {
       console.error('Edge XI Hugging Face dry-run failed',error);
