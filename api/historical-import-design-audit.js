@@ -1156,9 +1156,31 @@ export default async function handler(req, res) {
         return res.status(400).json({ok:false,error:'The exact Preview import confirmation phrase is required.'});
       const sportRows = await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;
       if (!sportRows.length) return res.status(409).json({ok:false,error:'Football sport is not configured.'});
-      const { runHfFootballFixtureImport } = await import('../lib/huggingface-football-import.js');
-      const result = await runHfFootballFixtureImport(sql, sportRows[0].id, findSeasonWindow);
-      return res.status(200).json(result);
+      const sportId = sportRows[0].id;
+      const lockResource = 'football_historical_fixtures_import_lock';
+      const leaseId = Date.now() + '-' + Math.random().toString(36).slice(2);
+      const lock = await sql`
+        INSERT INTO public.provider_sync_state(sport_id,provider,resource,cursor_value,status,metadata,last_attempt_at)
+        VALUES(${sportId},'huggingface',${lockResource},'1','running',
+          jsonb_build_object('lease_id',${leaseId}::text,'lease_until',(now()+interval '5 minutes')::text),now())
+        ON CONFLICT(sport_id,provider,resource) DO UPDATE SET
+          status='running',last_attempt_at=now(),
+          metadata=COALESCE(public.provider_sync_state.metadata,'{}'::jsonb)||
+            jsonb_build_object('lease_id',${leaseId}::text,'lease_until',(now()+interval '5 minutes')::text)
+        WHERE public.provider_sync_state.metadata->>'lease_until' IS NULL
+          OR (public.provider_sync_state.metadata->>'lease_until')::timestamptz < now()
+        RETURNING sport_id
+      `;
+      if (!lock.length) return res.status(409).json({ok:false,error:'Another Hugging Face import batch is already running. Retry after it finishes.'});
+      try {
+        const { runHfFootballFixtureImport } = await import('../lib/huggingface-football-import.js');
+        return res.status(200).json(await runHfFootballFixtureImport(sql, sportId, findSeasonWindow));
+      } finally {
+        await sql`UPDATE public.provider_sync_state SET status='idle',
+          metadata=COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until'
+          WHERE sport_id=${sportId} AND provider='huggingface' AND resource=${lockResource}
+            AND metadata->>'lease_id'=${leaseId}`;
+      }
     }
     if (['basketball-season-plan','basketball-season-status','basketball-season-run'].includes(body.mode)) {
       const sportRows = await sql`SELECT id FROM public.sports WHERE code='basketball' LIMIT 1`;
