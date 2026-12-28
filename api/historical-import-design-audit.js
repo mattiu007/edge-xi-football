@@ -1101,7 +1101,9 @@ export default async function handler(req, res) {
       const sportRows=await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;
       if(!sportRows.length) return res.status(409).json({ok:false,error:'Football sport is not configured.'});
       const {runHfFootballFixtureImport}=await import('../lib/huggingface-football-import.js');
-      const result=await runHfFootballFixtureImport(sql,sportRows[0].id,findSeasonWindow,{dryRun:true});
+      const requestedStart=Number(req.query?.row_start||0);
+      const startCursor=Number.isSafeInteger(requestedStart)&&requestedStart>=0?Math.min(requestedStart,673966):0;
+      const result=await runHfFootballFixtureImport(sql,sportRows[0].id,findSeasonWindow,{dryRun:true,startCursor});
       return res.status(200).json(result);
     } catch(error) {
       console.error('Edge XI Hugging Face dry-run failed',error);
