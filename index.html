@@ -72,7 +72,7 @@
 </section>
 <section id="page-basketball" class="hidden">
 <h2 class="section-title">Basketball analytics</h2>
-<p class="section-copy">A clear snapshot of basketball data, scoring and market coverage. Open a section only when you need the detail.</p>
+<p class="section-copy">A clear snapshot of basketball data, scoring and market coverage. Open a section only when you need the detail.</p><p class="notice"><a href="/api/historical-import-design-audit-admin" target="_blank" rel="noopener">Open secure basketball history import controls</a> · Preview database only</p>
 <div class="grid" id="basketball-metrics">
 <div class="metric"><label>Competitions</label><strong>—</strong></div><div class="metric"><label>Teams</label><strong>—</strong></div><div class="metric"><label>Fixtures</label><strong>—</strong></div><div class="metric"><label>Published predictions</label><strong>—</strong></div>
 </div>
@@ -241,7 +241,7 @@ async function loadBasketball(){
      const st=stats.get(String(m.id))||{},isMoney=m.market_code==='moneyline';
      const selection=isMoney?(m.selection_scope==='home'?'Home win':'Away win'):(scope[m.selection_scope]||m.selection_scope);
      const record=Number(st.predictions||0)===0?'No predictions yet':`${num(st.predictions)} predictions · ${num(st.settled)} settled`;
-     const result=Number(st.settled||0)===0?'Not evaluated yet':`${num(st.wins)}W / ${num(st.losses)}L / ${num(st.pushes)}P · ${Number(st.profit_units||0).toFixed(2)} units`;
+     const decided=Number(st.wins||0)+Number(st.losses||0),accuracy=decided?(Number(st.wins||0)/decided*100).toFixed(1)+'% accuracy':'Not evaluated yet';const result=Number(st.settled||0)===0?'Not evaluated yet':`${num(st.wins)} correct / ${num(st.losses)} incorrect / ${num(st.pushes)} pushes · ${accuracy}`;
      return `<div class="market"><strong>${esc(selection)}</strong><div class="meta">${record}</div><div class="meta">${result}</div></div>`;
    }).join('');
    return `<details class="market-group"><summary><b>${esc(g.label)}</b><span class="sub">${g.items.length} selections</span></summary><div class="marketlist">${cards}</div></details>`;
