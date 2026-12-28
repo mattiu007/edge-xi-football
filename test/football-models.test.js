@@ -78,7 +78,7 @@ test('football history features use the last five earlier matches and exclude si
     fixture_id: i + 1,
     scheduled_at: new Date(Date.UTC(2025, 0, i < 2 ? 1 : i)).toISOString(),
     competition_id: 1,
-    home_team_id: i === 0 || i === 1 ? 10 : 20 + i,
+    home_team_id: 10,
     away_team_id: 99 + i,
     home_score: i + 1,
     away_score: 0
