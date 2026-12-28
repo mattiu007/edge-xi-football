@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vercel dev",
-    "build": "node --test && node -e \"console.log('Vercel functions project')\"",
-    "test": "node --test"
+    "build": "node --test && npm run check:api && node -e \"console.log('Vercel functions project')\"",
+    "test": "node --test",
+    "check:api": "for f in api/*.js; do node --check \"$f\" || exit 1; done"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",

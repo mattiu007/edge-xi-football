@@ -10,7 +10,7 @@ export default async function handler(req, res) {
     const rawId = typeof req.query?.fixture_id === 'string' ? req.query.fixture_id : '';
     if (rawId) {
       if (!/^\d{1,18}$/.test(rawId)) return res.status(400).json({ ok: false, error: 'A valid fixture_id is required' });
-      const fixtureRows = await sql\`
+      const fixtureRows = await sql`
         SELECT f.id, f.scheduled_at, f.status, f.home_score, f.away_score, f.provider,
           f.season, f.venue, f.neutral_site, h.id AS home_team_id, h.name AS home_team,
           a.id AS away_team_id, a.name AS away_team, c.name AS competition, c.country,
@@ -20,14 +20,14 @@ export default async function handler(req, res) {
         JOIN public.teams a ON a.id=f.away_team_id
         LEFT JOIN public.competitions c ON c.id=f.competition_id
         JOIN public.sports s ON s.id=f.sport_id
-        WHERE f.id=\${rawId}::bigint LIMIT 1
-      \`;
+        WHERE f.id=${rawId}::bigint LIMIT 1
+      `;
       if (!fixtureRows.length) return res.status(404).json({ ok: false, error: 'Fixture not found' });
       const fixture=fixtureRows[0];
       const [formRows,periods]=await Promise.all([
-        sql\`
+        sql`
           WITH selected AS (
-            SELECT home_team_id,away_team_id,sport_id,scheduled_at FROM public.fixtures WHERE id=\${rawId}::bigint
+            SELECT home_team_id,away_team_id,sport_id,scheduled_at FROM public.fixtures WHERE id=${rawId}::bigint
           ), history AS (
             SELECT f.id,f.scheduled_at,f.home_team_id AS team_id,
               h.name AS opponent,CASE WHEN f.home_team_id=s.home_team_id THEN 'home' ELSE 'away' END AS side,
@@ -59,10 +59,10 @@ export default async function handler(req, res) {
           )
           SELECT id,scheduled_at,team_id,opponent,side,points_for,points_against,result
           FROM ranked WHERE rn<=5 ORDER BY team_id,scheduled_at DESC
-        \`,
-        sql\`SELECT period_type,period_number,home_score,away_score,is_final
-            FROM public.fixture_period_scores WHERE fixture_id=\${rawId}::bigint
-            ORDER BY CASE period_type WHEN 'quarter' THEN 1 WHEN 'half' THEN 2 ELSE 3 END,period_number\`
+        `,
+        sql`SELECT period_type,period_number,home_score,away_score,is_final
+            FROM public.fixture_period_scores WHERE fixture_id=${rawId}::bigint
+            ORDER BY CASE period_type WHEN 'quarter' THEN 1 WHEN 'half' THEN 2 ELSE 3 END,period_number`
       ]);
       return res.status(200).json({
         ok:true,read_only:true,provider:fixture.provider,fixture,
@@ -74,7 +74,7 @@ export default async function handler(req, res) {
     const offset = Math.max(0, Number.parseInt(req.query?.offset || '0', 10) || 0);
     const status = typeof req.query?.status === 'string' ? req.query.status.slice(0, 24) : '';
     const sport = typeof req.query?.sport === 'string' ? req.query.sport.slice(0, 16) : '';
-    const rows = await sql\`
+    const rows = await sql`
       SELECT f.id, f.scheduled_at, f.status, f.home_score, f.away_score,
         h.name AS home_team, a.name AS away_team, c.name AS competition, c.country,
         s.code AS sport, f.provider
@@ -83,9 +83,9 @@ export default async function handler(req, res) {
       LEFT JOIN public.teams a ON a.id=f.away_team_id
       LEFT JOIN public.competitions c ON c.id=f.competition_id
       LEFT JOIN public.sports s ON s.id=f.sport_id
-      WHERE (\${status} = '' OR f.status = \${status})
-        AND (\${sport} = '' OR s.code = \${sport})
-      ORDER BY f.scheduled_at DESC LIMIT \${limit} OFFSET \${offset}\`;
+      WHERE (${status} = '' OR f.status = ${status})
+        AND (${sport} = '' OR s.code = ${sport})
+      ORDER BY f.scheduled_at DESC LIMIT ${limit} OFFSET ${offset}`;
     return res.status(200).json({ ok: true, read_only: true, fixtures: rows, limit, offset });
   } catch (error) {
     console.error('Edge XI fixtures / analysis query failed', error);
