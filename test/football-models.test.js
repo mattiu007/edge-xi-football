@@ -21,6 +21,7 @@ test('score probabilities are bounded and coherent', () => {
 
 test('forecast uses prior team and competition rates', () => {
   const result = forecastFootballMatch({
+    home_prior_games: 5, away_prior_games: 5,
     home_prior_avg_for: 1.8, home_prior_avg_against: 0.9,
     away_prior_avg_for: 1.2, away_prior_avg_against: 1.6,
     competition_home_avg: 1.5, competition_away_avg: 1.1
