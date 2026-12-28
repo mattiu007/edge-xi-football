@@ -95,16 +95,12 @@
 <div class="grid" id="basketball-diagnostics-metrics" style="margin-top:12px"><div class="empty">Loading…</div></div>
 <div style="margin-top:14px"><div class="panelhead"><h2>Historical coverage</h2><span class="sub">By competition and season</span></div>
 <div class="tablewrap"><table class="data-table"><thead><tr><th>Competition</th><th>Season</th><th>Finished</th><th>Complete Q1-Q4</th><th>Model-ready</th><th>Missing quarters</th><th>Missing history</th></tr></thead><tbody id="basketball-diagnostics-coverage"><tr><td colspan="7" class="muted">Loading coverage…</td></tr></tbody></table></div></div>
-<details class="market-group hidden"><summary><b>Optional bookmaker context</b><span class="sub" id="basketball-diagnostics-market-count">Loading…</span></summary>
-<div class="tablewrap"><table class="data-table"><thead><tr><th>Market</th><th>Period</th><th>Selection</th><th>Active</th><th>Configured lines</th><th>Odds snapshots</th></tr></thead><tbody id="basketball-diagnostics-markets"><tr><td colspan="6" class="muted">Loading market readiness…</td></tr></tbody></table></div></details>
+
 </details>
 <details class="panel"><summary><b>Historical backtest</b><span class="sub">Chronological out-of-sample results</span></summary>
 <p class="notice" id="basketball-backtest-note">Waiting for the historical dataset audit.</p>
 <div class="tablewrap"><table class="data-table"><thead><tr><th>Market target</th><th>Tested</th><th>Model metric</th><th>Baseline</th><th>Comparison</th></tr></thead><tbody id="basketball-backtest-rows"><tr><td colspan="5" class="muted">Backtest results will appear here.</td></tr></tbody></table></div>
-<details class="market-group hidden"><summary><b>Optional quote settlement</b><span class="sub" id="basketball-market-evaluation-summary">Waiting for odds data</span></summary>
-<p class="notice" id="basketball-market-evaluation-note">Historical over quotes will be settled only when real pre-event odds are available.</p>
-<div class="tablewrap"><table class="data-table"><thead><tr><th>Period · selection</th><th>Quotes</th><th>W-L-P</th><th>Win rate</th><th>ROI</th></tr></thead><tbody id="basketball-market-evaluation-rows"><tr><td colspan="5" class="muted">Waiting for market evaluation.</td></tr></tbody></table></div>
-</details>
+
 <details class="market-group"><summary><b>Model governance gates</b><span class="sub">Evidence required before approval</span></summary><div class="list" id="basketball-governance-gates"><div class="empty">Waiting for backtest evidence.</div></div><p class="notice" id="basketball-governance-note">No model is activated or published by this evaluation.</p></details>
 </details>
 <details class="panel"><summary><b>Scoring by period</b><span class="sub"> Imported score averages and completed periods</span></summary>
@@ -143,7 +139,7 @@ function renderAnalysis(){
  const f=rows.find(x=>String(x.id)===String(analysisSelectedId));if(!f)return;
  const date=f.scheduled_at?new Date(f.scheduled_at).toLocaleString([], {weekday:'short',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'Not recorded';
  const hasScore=f.home_score!=null&&f.away_score!=null;
- $('#analysis-detail').innerHTML='<div class="panelhead"><h2>Match overview</h2><span class="tag">'+esc(f.status||'unknown')+'</span></div><div class="eyebrow">'+esc(f.sport||'Sport')+' · '+esc(f.competition||'Competition')+'</div><h2 style="font-size:19px;line-height:1.3;margin:9px 0">'+esc(f.home_team||'TBD')+' <span class="muted">vs</span> '+esc(f.away_team||'TBD')+'</h2><div style="font-size:30px;font-weight:850;letter-spacing:.02em;margin:8px 0 14px">'+(hasScore?esc(f.home_score)+' <span class="muted">:</span> '+esc(f.away_score):'<span class="muted">Score not recorded</span>')+'</div><div class="analysis-facts"><div class="analysis-fact"><label>Kick-off / start</label><b>'+esc(date)+'</b></div><div class="analysis-fact"><label>Competition country</label><b>'+esc(f.country||'Not recorded')+'</b></div><div class="analysis-fact"><label>Data provider</label><b>'+esc(f.provider||'Not recorded')+'</b></div><div class="analysis-fact"><label>Fixture ID</label><b style="overflow-wrap:anywhere">'+esc(f.id)+'</b></div></div><div id="analysis-evidence" style="margin-top:14px"><div class="analysis-empty">Loading verified historical form and period scores…</div></div><div class="analysis-empty">Evidence boundary: this view uses the fixture record currently available. It does not infer team form, injuries, lineups, live events or match-specific odds.</div>';
+ $('#analysis-detail').innerHTML='<div class="panelhead"><h2>Match overview</h2><span class="tag">'+esc(f.status||'unknown')+'</span></div><div class="eyebrow">'+esc(f.sport||'Sport')+' · '+esc(f.competition||'Competition')+'</div><h2 style="font-size:19px;line-height:1.3;margin:9px 0">'+esc(f.home_team||'TBD')+' <span class="muted">vs</span> '+esc(f.away_team||'TBD')+'</h2><div style="font-size:30px;font-weight:850;letter-spacing:.02em;margin:8px 0 14px">'+(hasScore?esc(f.home_score)+' <span class="muted">:</span> '+esc(f.away_score):'<span class="muted">Score not recorded</span>')+'</div><div class="analysis-facts"><div class="analysis-fact"><label>Kick-off / start</label><b>'+esc(date)+'</b></div><div class="analysis-fact"><label>Competition country</label><b>'+esc(f.country||'Not recorded')+'</b></div><div class="analysis-fact"><label>Data provider</label><b>'+esc(f.provider||'Not recorded')+'</b></div><div class="analysis-fact"><label>Fixture ID</label><b style="overflow-wrap:anywhere">'+esc(f.id)+'</b></div></div><div id="analysis-evidence" style="margin-top:14px"><div class="analysis-empty">Loading verified historical form and period scores…</div></div><div class="analysis-empty">Evidence boundary: this view uses the fixture record currently available. It does not infer team form, injuries, lineups, live events or unsupported match context.</div>';
  renderAnalysisMarkets(f.sport);
  loadFixtureDeepAnalysis(f.id);
 }
@@ -268,22 +264,13 @@ async function loadBasketball(){
     rows.push(`<tr><td><b>${esc(periodLabels[x.period]||x.period)} · ${esc(selectionLabels[x.selection]||x.selection)}</b></td><td>${num(x.samples)}</td><td>${x.samples?Number(x.mae).toFixed(2):'—'}</td><td>${x.samples?Number(x.baseline_mae).toFixed(2):'—'}</td><td>${x.improvement_vs_baseline_pct==null?'—':Number(x.improvement_vs_baseline_pct).toFixed(1)+'%'}</td></tr>`);
   }
   $('#basketball-backtest-rows').innerHTML=rows.length?rows.join(''):'<tr><td colspan="5" class="muted">Insufficient history to run an out-of-sample backtest.</td></tr>';
-  const marketEval=ds.market_evaluation||{},marketRows=Object.values(marketEval.markets||{});
-  const periodOrder=['full_game','first_half','second_half','q1','q2','q3','q4'];
-  const selectionOrder=['home','away','combined'];
-  marketRows.sort((a,b)=>(periodOrder.indexOf(a.period)-periodOrder.indexOf(b.period))||(selectionOrder.indexOf(a.selection)-selectionOrder.indexOf(b.selection)));
-  const marketPeriodLabels={full_game:'Full game',first_half:'First half',second_half:'Second half',q1:'Q1',q2:'Q2',q3:'Q3',q4:'Q4'};
-  const marketSelectionLabels={home:'Home',away:'Away',combined:'Combined'};
-  $('#basketball-market-evaluation-summary').textContent=marketEval.quote_count?num(marketEval.quote_count)+' matched quotes':'No matched pre-event odds';
-  $('#basketball-market-evaluation-note').textContent=marketEval.quote_count?marketEval.note:'No historical points-over odds snapshots are available yet. The 21 markets are ready, but no ROI or win-rate result is claimed.';
-  $('#basketball-market-evaluation-rows').innerHTML=marketRows.length?marketRows.map(x=>'<tr><td><b>'+esc(marketPeriodLabels[x.period]+' · '+marketSelectionLabels[x.selection])+'</b></td><td>'+num(x.quotes)+'</td><td>'+num(x.wins)+'-'+num(x.losses)+'-'+num(x.pushes)+'</td><td>'+(x.win_rate==null?'—':(Number(x.win_rate)*100).toFixed(1)+'%')+'</td><td>'+(x.roi_pct==null?'—':Number(x.roi_pct).toFixed(1)+'%')+'</td></tr>').join(''):'<tr><td colspan="5" class="muted">Market evaluation is unavailable.</td></tr>';
   const governance=ds.governance||{},gates=governance.gates||[];
   const gateLabels={available:'Available',evaluated:'Evaluated',improved:'Improved',passed:'Passed',blocked:'Blocked',not_passed:'Not passed'};
   $('#basketball-governance-gates').innerHTML=gates.length?gates.map(g=>'<div class="item"><div><b>'+esc(g.key.replaceAll('_',' '))+'</b><div class="meta">'+esc(g.detail)+'</div></div><span class="tag">'+esc(gateLabels[g.status]||g.status)+'</span></div>').join(''):'<div class="empty">Governance evidence is unavailable.</div>';
   const assessment=governance.model_assessment||{};
   $('#basketball-governance-note').textContent='Model status: '+(assessment.status||'unavailable')+'. '+(assessment.errors?.join(' ')||'No governance errors reported.')+' No model is registered, activated or published by this evaluation.';
   const backtestState=bt.status==='evaluated'? `Expanding-window chronological test: ${num(bt.test_rows)} test fixtures across ${num(bt.batches)} batches. Earlier fixtures only are used for each forecast.` : (bt.message||'More historical games are required before backtesting.');
-  $('#basketball-backtest-note').textContent=`${backtestState} ${num(mr.active_markets)} active markets; ${num(mr.markets_with_lines)} have a configured points line; ${num(mr.odds_snapshots)} basketball odds snapshots. Score MAE measures forecast error, not betting hit rate. Model-based over probabilities remain unavailable until a separate probability model is trained and calibrated. Historical quote settlement is shown in the expandable market section.`;
+  $('#basketball-backtest-note').textContent=`${backtestState} ${num(mr.active_markets)} active market selections; ${num(mr.markets_with_lines)} have a configured points line. Score MAE measures forecast error, not probability calibration. Model-based over probabilities remain unavailable until a separate probability model is trained and calibrated.`;
  }catch(e){$('#basketball-readiness').innerHTML='<div class="empty">Dataset audit is temporarily unavailable.</div>';$('#basketball-backtest-rows').innerHTML='<tr><td colspan="5" class="muted">Backtest audit is temporarily unavailable.</td></tr>'}
  const el=$('#basketball-fixtures');el.innerHTML='<div class="empty">Loading basketball fixtures…</div>';
  try{const d=await get('/api/fixtures?limit=20&sport=basketball');el.innerHTML=d.fixtures.length?d.fixtures.map(fixtureRow).join(''):'<div class="empty">No basketball fixtures have been ingested yet.</div>'}
@@ -298,12 +285,12 @@ async function loadBasketballReadiness(){
    ['Finished games',s.finished_games],
    ['Complete quarter sets',s.complete_quarter_games],
    ['Model-ready games',s.feature_ready_games],
-   ['Basketball odds snapshots',s.odds_snapshots]
+   ['Active market selections',s.active_markets]
   ].map(([label,value])=>`<div class="metric"><label>${label}</label><strong>${num(value)}</strong></div>`).join('');
   coverage.innerHTML=(d.coverage||[]).length?d.coverage.map(r=>`<tr><td><b>${esc(r.competition||'Unknown')}</b></td><td>${esc(r.season||'Unknown')}</td><td>${num(r.finished_games)}</td><td>${num(r.complete_quarter_games)}</td><td>${num(r.feature_ready_games)}</td><td>${num(r.games_missing_quarter_data)}</td><td>${num(r.games_missing_team_history)}</td></tr>`).join(''):'<tr><td colspan="7" class="muted">No completed basketball games with final scores yet.</td></tr>';
   const periods={first_half:'First half',second_half:'Second half',q1:'Q1',q2:'Q2',q3:'Q3',q4:'Q4',full_game:'Full game'};
   const scopes={home:'Home',away:'Away',combined:'Combined',moneyline:'Moneyline'};
-  marketRows.innerHTML=(d.markets||[]).length?d.markets.map(r=>`<tr><td><b>${esc(r.market_code)}</b></td><td>${esc(periods[r.period_scope]||r.period_scope||'Full game')}</td><td>${esc(scopes[r.selection_scope]||r.selection_scope||'—')}</td><td>${num(r.active_markets)}</td><td>${num(r.markets_with_lines)}</td><td>${num(r.odds_snapshots)}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">No active basketball markets found.</td></tr>';
+  marketRows.innerHTML=(d.markets||[]).length?d.markets.map(r=>`<tr><td><b>${esc(r.market_code)}</b></td><td>${esc(periods[r.period_scope]||r.period_scope||'Full game')}</td><td>${esc(scopes[r.selection_scope]||r.selection_scope||'—')}</td><td>${num(r.active_markets)}</td><td>${num(r.markets_with_lines)}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">No active basketball markets found.</td></tr>';
   $('#basketball-diagnostics-market-count').textContent=`${num(s.active_markets)} active selections`;
   const quality=d.data_quality||{},gates=quality.gates||[];
   const gateSummary=gates.map(g=>g.key.replaceAll('_',' ')+': '+g.status).join(' · ');
