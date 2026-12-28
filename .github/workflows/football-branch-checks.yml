@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-package-lock
+      - run: npm run check:api
       - run: npm test
       - name: Check Vercel Hobby function limit
         run: |
