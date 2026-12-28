@@ -42,6 +42,17 @@ test('forecast rejects missing prior averages instead of treating null as zero',
   assert.equal(result, null);
 });
 
+test('competition scoring baselines carry across season-specific rows using prior results only', () => {
+  const rows = [
+    {fixture_id:1,scheduled_at:'2024-05-01T12:00:00.000Z',competition_id:100,competition_key:'api-football:39',home_team_id:1,away_team_id:2,home_score:2,away_score:1},
+    {fixture_id:2,scheduled_at:'2025-08-01T12:00:00.000Z',competition_id:200,competition_key:'api-football:39',home_team_id:3,away_team_id:4,home_score:1,away_score:0}
+  ];
+  const featured = buildFootballHistoryFeatures(rows);
+  assert.equal(featured[1].competition_prior_games, 1);
+  assert.equal(featured[1].competition_home_avg, 2);
+  assert.equal(featured[1].competition_away_avg, 1);
+});
+
 test('backtest is chronological and does not publish', () => {
   const rows = Array.from({ length: 180 }, (_, index) => ({
     scheduled_at: new Date(Date.UTC(2022, 0, 1 + index)).toISOString(),
