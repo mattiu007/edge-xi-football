@@ -41,6 +41,11 @@ export default function handler(req,res){
 <p><label for="confirmImport">To authorize writes, type exactly: START EDGE XI HISTORICAL IMPORT</label><br><input id="confirmImport" autocomplete="off" placeholder="Exact confirmation phrase"></p>
 <button id="startImport" type="button" disabled>Paused: source migration in progress</button>
 <pre id="importOutput">Not started. No import has been run.</pre></div>
+<div class="panel"><h2>OpenFootball · public-domain football history</h2>
+<p class="muted">Adds completed historical results for the Bundesliga, La Liga, Eredivisie, Primeira Liga, Belgian Pro League, Scottish Premiership, Swiss Super League and UEFA Champions League. 28 source files, CC0-1.0, zero SportAPI requests. Only completed fixtures up to today are imported; local kickoff times are retained as source metadata without inventing time zones. Writes are Preview-only.</p>
+<p><label for="openfootballConfirm">To authorize the Preview import, type exactly: START EDGE XI OPENFOOTBALL HISTORY IMPORT</label><br><input id="openfootballConfirm" autocomplete="off" placeholder="Exact confirmation phrase"></p>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="openfootballStatus" type="button">Check OpenFootball import progress</button><button id="openfootballRun" type="button">Start / continue OpenFootball import</button><button id="openfootballStop" type="button" disabled>Stop after current file</button></div>
+<pre id="openfootballOutput">Not started. No OpenFootball database writes have been made.</pre></div>
 <script>
 const form=document.querySelector('#form'),button=document.querySelector('#run'),uniqueButton=document.querySelector('#unique'),mappingButton=document.querySelector('#mapping'),planButton=document.querySelector('#plan');
 const importPlanButton=document.querySelector('#importPlan'),importStatusButton=document.querySelector('#importStatus'),startImportButton=document.querySelector('#startImport'),basketballButton=document.querySelector('#basketball');
@@ -79,6 +84,25 @@ document.querySelector('#openDatasetAudit').addEventListener('click',async()=>{
   output.textContent=JSON.stringify(d,null,2);
  }catch(e){output.textContent='Audit failed: '+e.message}
  finally{button.disabled=false;button.textContent='Inspect original historical source'}
+});
+const openfootballStatusButton=document.querySelector('#openfootballStatus'),openfootballRunButton=document.querySelector('#openfootballRun'),openfootballStopButton=document.querySelector('#openfootballStop');
+openfootballStatusButton.addEventListener('click',async()=>{openfootballStatusButton.disabled=true;try{const d=await importerRequest('openfootball-history-status');document.querySelector('#openfootballOutput').textContent=JSON.stringify(d,null,2)}catch(e){document.querySelector('#openfootballOutput').textContent=e.message}finally{openfootballStatusButton.disabled=false}});
+let stopOpenFootball=false;
+openfootballStopButton.addEventListener('click',()=>{stopOpenFootball=true;openfootballStopButton.textContent='Stopping after current file…';openfootballStopButton.disabled=true});
+openfootballRunButton.addEventListener('click',async()=>{
+ const phrase=document.querySelector('#openfootballConfirm').value;
+ if(phrase!=='START EDGE XI OPENFOOTBALL HISTORY IMPORT'){document.querySelector('#openfootballOutput').textContent='Confirmation phrase does not match. No OpenFootball import was started.';return;}
+ if(!document.querySelector('#token').value){document.querySelector('#openfootballOutput').textContent='Enter the Preview ingest token first. No import was started.';return;}
+ stopOpenFootball=false;openfootballRunButton.disabled=true;openfootballStopButton.disabled=false;openfootballStopButton.textContent='Stop after current file';openfootballRunButton.textContent='Importing CC0 history…';
+ let files=0;
+ try{
+  while(files<10&&!stopOpenFootball){
+   const d=await importerRequest('openfootball-history-run',{confirm:phrase});files++;
+   document.querySelector('#openfootballOutput').textContent=JSON.stringify({files_completed_this_click:files,stopped_by_user:stopOpenFootball,last_batch:d},null,2);
+   if(d.complete||d.status!=='partial')break;
+  }
+ }catch(e){document.querySelector('#openfootballOutput').textContent='Stopped: '+e.message+'\nUse Check OpenFootball import progress before continuing.'}
+ finally{openfootballRunButton.disabled=false;openfootballStopButton.disabled=true;openfootballStopButton.textContent='Stop after current file';openfootballRunButton.textContent='Start / continue OpenFootball import'}
 });
 async function importerRequest(mode,extra={}){const r=await fetch('/api/historical-import-design-audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:document.querySelector('#token').value,mode,...extra})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Importer request failed');return d;}
 importPlanButton.addEventListener('click',async()=>{importPlanButton.disabled=true;try{const d=await importerRequest('import-plan');document.querySelector('#importOutput').textContent=JSON.stringify(d,null,2)}catch(e){document.querySelector('#importOutput').textContent=e.message}finally{importPlanButton.disabled=false}});
