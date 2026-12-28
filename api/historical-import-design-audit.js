@@ -4,6 +4,7 @@ import { inspectHfParquetSource, openHfParquet, readHfParquetRows } from '../lib
 import { buildBasketballSeasonJobs, normalizeBasketballTeamSchedule, verifyBasketballSeasonCoverage } from '../lib/basketball-season-import.js';
 import { importOpenFootballSource, OPENFOOTBALL_IMPORT_CONFIRM, OPENFOOTBALL_IMPORT_RESOURCE, OPENFOOTBALL_IMPORT_SOURCES } from '../lib/openfootball-import.js';
 import { readNbaSeasonHistory, saveNbaSeasonHistory, validateNbaSeasonHistory } from '../lib/basketball-public-history.js';
+import { readNblHistory, validateNblHistory } from '../lib/basketball-nbl-public-source.js';
 
 export const config = { maxDuration: 60 };
 
@@ -1286,6 +1287,18 @@ export default async function handler(req, res) {
           WHERE sport_id=${sportId} AND provider='huggingface' AND resource=${lockResource}
             AND metadata->>'lease_id'=${leaseId}`;
       }
+    }
+    if (body.mode === 'basketball-public-nbl-audit') {
+      if (process.env.VERCEL_ENV !== 'preview')
+        return res.status(403).json({ok:false,error:'NBL public-source audit is Preview-only.'});
+      const result = await readNblHistory();
+      const validation = validateNblHistory(result);
+      return res.status(200).json({
+        ok:validation.ok,read_only:true,database_writes:0,provider_requests:0,
+        source:result.source,source_url:result.source_url,data_rights:result.data_rights,
+        validation,import_allowed:false,
+        note:'The public CSVs are parsed and quality-checked only. Underlying NBL data reuse rights are not verified, so this endpoint never writes the records.'
+      });
     }
     if (['basketball-public-nba-plan','basketball-public-nba-status','basketball-public-nba-run'].includes(body.mode)) {
       if (process.env.VERCEL_ENV !== 'preview')
