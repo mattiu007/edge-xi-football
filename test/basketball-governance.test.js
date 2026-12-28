@@ -59,8 +59,9 @@ test('governance report consumes backtest evidence but blocks unproven approval'
   assert.equal(report.read_only, true);
   assert.equal(report.registered, false);
   assert.equal(report.model_assessment.publish_allowed, false);
-  assert.equal(report.gates.find(gate => gate.key === 'market_evaluation').status, 'blocked');
-  assert.match(report.score_forecast_summary.note, /do not establish points-over probabilities/);
+  assert.equal(report.gates.some(gate => gate.key === 'market_evaluation'), false);
+  assert.equal(report.model_assessment.errors.some(error => /odds/i.test(error)), false);
+  assert.match(report.score_forecast_summary.note, /own probability calibration/);
 });
 
 test('insufficient data remains blocked and does not manufacture evidence', () => {
@@ -70,5 +71,4 @@ test('insufficient data remains blocked and does not manufacture evidence', () =
   });
   assert.equal(report.model_assessment.publish_allowed, false);
   assert.equal(report.gates.find(gate => gate.key === 'chronological_backtest').status, 'blocked');
-  assert.equal(report.gates.find(gate => gate.key === 'market_evaluation').status, 'blocked');
 });
