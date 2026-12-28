@@ -1117,6 +1117,15 @@ export default async function handler(req, res) {
         state:state[0]||null,counts:counts[0]||{imported_fixtures:0,api_football_matched_fixtures:0,hf_only_fixtures:0}
       });
     }
+    if (body.mode === 'hf-football-import-preview') {
+      if (process.env.VERCEL_ENV !== 'preview')
+        return res.status(403).json({ok:false,error:'Hugging Face historical import preview is Preview-only.'});
+      const sportRows = await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;
+      if (!sportRows.length) return res.status(409).json({ok:false,error:'Football sport is not configured.'});
+      const { runHfFootballFixtureImport } = await import('../lib/huggingface-football-import.js');
+      const result = await runHfFootballFixtureImport(sql, sportRows[0].id, findSeasonWindow, { dryRun: true });
+      return res.status(200).json(result);
+    }
     if (body.mode === 'hf-football-import-run') {
       if (process.env.VERCEL_ENV !== 'preview')
         return res.status(403).json({ok:false,error:'Hugging Face historical import is Preview-only.'});
