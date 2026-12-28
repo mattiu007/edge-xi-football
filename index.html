@@ -52,7 +52,7 @@
 <div id="hf-import-result" class="empty" aria-live="polite">Run the read-only preview or enter the Preview ingest token to start the authorized import.</div>
 </details>
 </section>
-<section id="page-coverage" class="hidden"><h2 class="section-title">Historical data coverage</h2><p class="section-copy">A read-only view of catalogue depth versus actual ingested fixtures. A competition in the catalogue is not evidence that its historical matches are available.</p><div class="grid" id="coverage-metrics"><div class="metric"><label>Competitions</label><strong>—</strong></div><div class="metric"><label>Competitions with fixtures</label><strong>—</strong></div><div class="metric"><label>Fixtures</label><strong>—</strong></div><div class="metric"><label>Coverage ratio</label><strong>—</strong></div></div><div class="panel"><div class="panelhead"><h2>Coverage by sport, provider and season</h2><span class="sub" id="coverage-updated">Live database query</span></div><div class="tablewrap"><table class="data-table"><thead><tr><th>Sport</th><th>Provider</th><th>Season</th><th>Competitions</th><th>With fixtures</th><th>Fixtures</th><th>First fixture</th><th>Latest fixture</th></tr></thead><tbody id="coverage-list"><tr><td colspan="8" class="muted">Select Data coverage to load.</td></tr></tbody></table></div></div><div class="panel"><h2>Fixture statuses by provider</h2><div class="list" id="coverage-statuses"><div class="empty">Select Data coverage to load.</div></div></div></section><section id="page-football" class="hidden">
+<section id="page-coverage" class="hidden"><h2 class="section-title">Data coverage</h2><p class="section-copy">Historical data in Edge XI is tracked separately from competitions available through the live provider. A listed competition is not automatically model-ready.</p><div class="grid" id="coverage-metrics"><div class="metric"><label>Competitions</label><strong>—</strong></div><div class="metric"><label>Competitions with fixtures</label><strong>—</strong></div><div class="metric"><label>Fixtures</label><strong>—</strong></div><div class="metric"><label>Coverage ratio</label><strong>—</strong></div></div><div class="panel"><div class="panelhead"><h2>Historical coverage by sport, provider and season</h2><span class="sub" id="coverage-updated">Live database query</span></div><div class="tablewrap"><table class="data-table"><thead><tr><th>Sport</th><th>Provider</th><th>Season</th><th>Competitions</th><th>With fixtures</th><th>Fixtures</th><th>First fixture</th><th>Latest fixture</th></tr></thead><tbody id="coverage-list"><tr><td colspan="8" class="muted">Select Data coverage to load.</td></tr></tbody></table></div></div><div class="panel"><h2>Fixture statuses by provider</h2><div class="list" id="coverage-statuses"><div class="empty">Select Data coverage to load.</div></div></div><details class="panel"><summary><b>Full SportAPI football catalogue</b><span class="sub" id="sportapi-catalogue-meta">Load 148 provider competitions</span></summary><p class="notice">This is the provider catalogue, not the number of competitions with imported Edge XI history. It includes domestic leagues, cups, continental competitions, international tournaments and women’s competitions where listed.</p><div class="grid" id="sportapi-catalogue-metrics"><div class="metric"><label>Competitions</label><strong>—</strong></div><div class="metric"><label>Countries / regions</label><strong>—</strong></div><div class="metric"><label>With fixture data</label><strong>—</strong></div><div class="metric"><label>With standings</label><strong>—</strong></div></div><div class="toolbar"><input class="filter" id="sportapi-catalogue-search" type="search" placeholder="Search competition or country" aria-label="Search football competitions"></div><div class="tablewrap"><table class="data-table"><thead><tr><th>Country / region</th><th>Competition</th><th>Type</th><th>Provider fixtures</th><th>Teams</th><th>Standings</th><th>Fixtures feed</th></tr></thead><tbody id="sportapi-catalogue-list"><tr><td colspan="7" class="muted">Catalogue will load when this page is opened.</td></tr></tbody></table></div></details></section><section id="page-football" class="hidden">
 <h2 class="section-title">Football analytics</h2>
 <p class="section-copy">A transparent, chronological baseline built from completed football history. Includes total-goals and separate home/away team-goals overs. Forecasts remain in research until calibration, odds validation and governance gates are passed.</p>
 <div class="grid" id="football-model-metrics">
@@ -119,9 +119,9 @@
 </section><footer class="footer">EDGE XI · Read-only application preview · No automatic betting · Data quality before prediction volume</footer>
 </main>
 <script>
-const $=s=>document.querySelector(s);const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const num=v=>Number(v||0).toLocaleString();let overview=null;
+const $=s=>document.querySelector(s);const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const num=v=>Number(v||0).toLocaleString();let overview=null;let sportApiCatalogue=null;let sportApiCatalogueLoading=null;
 function fixtureRow(f){const date=f.scheduled_at?new Date(f.scheduled_at).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'Date unavailable';return `<div class="item"><div><b>${esc(f.home_team||'TBD')} vs ${esc(f.away_team||'TBD')}</b><div class="meta">${esc(f.competition||'Competition')} · ${esc(f.country||'')} · ${date}</div></div><div class="right"><div class="score">${f.home_score??'–'} : ${f.away_score??'–'}</div><span class="tag">${esc(f.status||'unknown')}</span></div></div>`}
-function showPage(name){document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.toggle('hidden',x.id!==`page-${name}`));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===name));if(name==='fixtures')loadFixtures();if(name==='analysis')loadAnalysis();if(name==='predictions')loadPredictions();if(name==='performance')loadPerformance();if(name==='coverage')loadCoverage();if(name==='football')loadFootballAnalytics();if(name==='basketball'){loadBasketball();loadBasketballReadiness()}}
+function showPage(name){document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.toggle('hidden',x.id!==`page-${name}`));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===name));if(name==='fixtures')loadFixtures();if(name==='analysis')loadAnalysis();if(name==='predictions')loadPredictions();if(name==='performance')loadPerformance();if(name==='coverage'){loadCoverage();loadSportApiCatalogue()}if(name==='football')loadFootballAnalytics();if(name==='basketball'){loadBasketball();loadBasketballReadiness()}}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 async function get(path){const r=await fetch(path,{headers:{accept:'application/json'}});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Request failed');return d}
 let analysisFixtures=[];let analysisSelectedId=null;
@@ -323,6 +323,36 @@ async function loadCoverage(){
   $('#coverage-updated').textContent='Updated '+new Date().toLocaleTimeString();
  }catch(e){body.innerHTML='<tr><td colspan="8" class="muted">Coverage could not be loaded. Check the Preview database connection.</td></tr>';metrics.innerHTML='<div class="metric"><label>Coverage</label><strong>Unavailable</strong></div>';statuses.innerHTML='<div class="empty">Coverage query failed.</div>'}
 }
+
+function renderSportApiCatalogue(){
+ const body=$('#sportapi-catalogue-list'),query=$('#sportapi-catalogue-search').value.trim().toLowerCase();
+ if(!sportApiCatalogue){body.innerHTML='<tr><td colspan="7" class="muted">Catalogue not loaded yet.</td></tr>';return}
+ const rows=sportApiCatalogue.competitions.filter(x=>!query||(x.name+' '+x.country).toLowerCase().includes(query));
+ body.innerHTML=rows.length?rows.map(x=>`<tr><td>${esc(x.country)}</td><td><b>${esc(x.name)}</b></td><td>${Number(x.domestic)===1?'Domestic':'Continental / international'}</td><td>${x.fixtures_count==null?'—':num(x.fixtures_count)}</td><td>${x.teams_count==null?'—':num(x.teams_count)}</td><td>${x.has_standings?'Yes':'No'}</td><td>${x.has_fixtures?'Yes':'No'}</td></tr>`).join(''):'<tr><td colspan="7" class="muted">No competitions match this search.</td></tr>';
+ $('#sportapi-catalogue-meta').textContent=rows.length+' of '+sportApiCatalogue.competition_count+' competitions · '+sportApiCatalogue.countries+' country / region groups';
+}
+async function loadSportApiCatalogue(){
+ if(sportApiCatalogue){renderSportApiCatalogue();return}
+ if(sportApiCatalogueLoading)return sportApiCatalogueLoading;
+ $('#sportapi-catalogue-meta').textContent='Loading provider catalogue…';
+ $('#sportapi-catalogue-list').innerHTML='<tr><td colspan="7" class="muted">Loading the live SportAPI catalogue…</td></tr>';
+ sportApiCatalogueLoading=(async()=>{
+  try{
+   const d=await get('/api/overview?dataset=football-catalogue');
+   sportApiCatalogue=d;
+   const withFixtures=d.competitions.filter(x=>x.has_fixtures).length;
+   const withStandings=d.competitions.filter(x=>x.has_standings).length;
+   $('#sportapi-catalogue-metrics').innerHTML=[['Provider competitions',d.competition_count],['Countries / regions',d.countries],['With fixture feed',withFixtures],['With standings',withStandings]].map(([label,value])=>`<div class="metric"><label>${label}</label><strong>${num(value)}</strong></div>`).join('');
+   renderSportApiCatalogue();
+  }catch(e){
+   $('#sportapi-catalogue-meta').textContent='Catalogue unavailable';
+   $('#sportapi-catalogue-list').innerHTML='<tr><td colspan="7" class="muted">SportAPI catalogue could not be loaded. Historical coverage above remains available.</td></tr>';
+  }finally{sportApiCatalogueLoading=null}
+ })();
+ return sportApiCatalogueLoading;
+}
+$('#sportapi-catalogue-search').addEventListener('input',renderSportApiCatalogue);
+
 async function runHfImportPreview(){
  const button=$('#hf-import-preview'),out=$('#hf-import-result');
  button.disabled=true;button.textContent='Checking dataset…';out.textContent='Running read-only mapping checks against the historical source…';
