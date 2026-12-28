@@ -46,6 +46,13 @@ export default function handler(req,res){
 <p><label for="openfootballConfirm">To authorize the Preview import, type exactly: START EDGE XI OPENFOOTBALL HISTORY IMPORT</label><br><input id="openfootballConfirm" autocomplete="off" placeholder="Exact confirmation phrase"></p>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="openfootballStatus" type="button">Check OpenFootball import progress</button><button id="openfootballRun" type="button">Start / continue OpenFootball import</button><button id="openfootballStop" type="button" disabled>Stop after current file</button></div>
 <pre id="openfootballOutput">Not started. No OpenFootball database writes have been made.</pre></div>
+<div class="panel"><h2>NBA public historical data (SportsDataverse)</h2>
+<p class="muted">Imports one completed NBA season from public ESPN play-by-play Parquet. Reconstructs Q1–Q4 from cumulative period-end scores, keeps overtime in the final score, excludes preseason and All-Star games, and stores the source and CC BY 4.0 attribution. Preview database only.</p>
+<p><label for="nbaPublicSeason">NBA season ending year (2002–2027)</label><br><input id="nbaPublicSeason" type="number" min="2002" max="2027" value="2026"></p>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="nbaPublicPlan" type="button">Check public NBA source and import status</button><button id="nbaPublicStatus" type="button">Check selected season status</button></div>
+<p><label for="nbaPublicConfirm">To authorize Preview writes, type exactly: START EDGE XI NBA PUBLIC HISTORY IMPORT</label><br><input id="nbaPublicConfirm" autocomplete="off" placeholder="Exact confirmation phrase"></p>
+<button id="nbaPublicRun" type="button">Import selected NBA season</button>
+<pre id="nbaPublicOutput">Not started. No NBA public-history data has been imported.</pre></div>
 <script>
 const form=document.querySelector('#form'),button=document.querySelector('#run'),uniqueButton=document.querySelector('#unique'),mappingButton=document.querySelector('#mapping'),planButton=document.querySelector('#plan');
 const importPlanButton=document.querySelector('#importPlan'),importStatusButton=document.querySelector('#importStatus'),startImportButton=document.querySelector('#startImport'),basketballButton=document.querySelector('#basketball');
@@ -124,5 +131,25 @@ document.querySelector('#providers').textContent=JSON.stringify(d.existing_provi
 document.querySelector('#sync').textContent=JSON.stringify(d.provider_sync_state,null,2);
 }catch(err){document.querySelector('#summary').hidden=false;document.querySelector('#note').textContent=err.message}
 finally{button.disabled=false;button.textContent='Run read-only audit'}});
+
+async function nbaPublicRequest(mode,extra={}) {
+ const r=await fetch('/api/historical-import-design-audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:document.querySelector('#token').value,mode,season:Number(document.querySelector('#nbaPublicSeason').value),...extra})});
+ const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'NBA public-history request failed');return d;
+}
+document.querySelector('#nbaPublicPlan').addEventListener('click',async()=>{
+ const b=document.querySelector('#nbaPublicPlan'),o=document.querySelector('#nbaPublicOutput');b.disabled=true;b.textContent='Checking…';
+ try{o.textContent=JSON.stringify(await nbaPublicRequest('basketball-public-nba-plan'),null,2)}catch(e){o.textContent=e.message}finally{b.disabled=false;b.textContent='Check public NBA source and import status'}
+});
+document.querySelector('#nbaPublicStatus').addEventListener('click',async()=>{
+ const b=document.querySelector('#nbaPublicStatus'),o=document.querySelector('#nbaPublicOutput');b.disabled=true;
+ try{o.textContent=JSON.stringify(await nbaPublicRequest('basketball-public-nba-status'),null,2)}catch(e){o.textContent=e.message}finally{b.disabled=false}
+});
+document.querySelector('#nbaPublicRun').addEventListener('click',async()=>{
+ const phrase=document.querySelector('#nbaPublicConfirm').value,o=document.querySelector('#nbaPublicOutput'),b=document.querySelector('#nbaPublicRun');
+ if(phrase!=='START EDGE XI NBA PUBLIC HISTORY IMPORT'){o.textContent='Confirmation phrase does not match. No NBA history was imported.';return}
+ if(!document.querySelector('#token').value){o.textContent='Enter the Preview ingest token first. No import was started.';return}
+ b.disabled=true;b.textContent='Importing season…';o.textContent='Reading and validating public NBA Parquet data. This can take some time.';
+ try{o.textContent=JSON.stringify(await nbaPublicRequest('basketball-public-nba-run',{confirm:phrase}),null,2)}catch(e){o.textContent='Import stopped: '+e.message+'\nCheck selected season status before retrying.'}finally{b.disabled=false;b.textContent='Import selected NBA season'}
+});
 </script></body></html>`);
 }
