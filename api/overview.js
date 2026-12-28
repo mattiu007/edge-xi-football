@@ -10,6 +10,7 @@ const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json
 export default async function handler(req, res) {
   Object.entries(headers).forEach(([k, v]) => res.setHeader(k, v));
   if (req.method !== 'GET') return res.status(405).json({ ok: false, error: 'GET required' });
+  if (req.query?.dataset === 'health') return res.status(200).json({ ok: true, service: 'edge-xi', mode: 'read-only', timestamp: new Date().toISOString() });
   if (req.query?.dataset === 'football-catalogue') return footballCatalogueDataset(req, res);
   if (req.query?.dataset === 'football-open-data-audit') return footballOpenDataAudit(req, res);
   const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
