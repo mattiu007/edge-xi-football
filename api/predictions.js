@@ -8,8 +8,8 @@ export default async function handler(req, res) {
   try {
     const sql = neon(connection);
     const rows = await sql`
-      SELECT p.id, p.selection_key, p.line, p.probability, p.decimal_odds,
-        p.implied_probability, p.estimated_edge, p.classification, p.status,
+      SELECT p.id, p.selection_key, p.line, p.probability,
+        p.classification, p.status,
         p.generated_at, p.published_at, m.market_code, m.name AS market_name,
         f.scheduled_at, f.status AS fixture_status,
         h.name AS home_team, a.name AS away_team, c.name AS competition,
