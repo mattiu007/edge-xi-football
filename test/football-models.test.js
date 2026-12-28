@@ -32,6 +32,16 @@ test('forecast uses prior team and competition rates', () => {
   assert.ok(result.home_win + result.draw + result.away_win > 0.999999);
 });
 
+test('forecast rejects missing prior averages instead of treating null as zero', () => {
+  const result = forecastFootballMatch({
+    home_prior_games: 5, away_prior_games: 5,
+    home_prior_avg_for: null, home_prior_avg_against: 0.9,
+    away_prior_avg_for: 1.2, away_prior_avg_against: 1.6,
+    competition_home_avg: 1.5, competition_away_avg: 1.1
+  });
+  assert.equal(result, null);
+});
+
 test('backtest is chronological and does not publish', () => {
   const rows = Array.from({ length: 180 }, (_, index) => ({
     scheduled_at: new Date(Date.UTC(2022, 0, 1 + index)).toISOString(),
@@ -51,6 +61,9 @@ test('backtest is chronological and does not publish', () => {
   assert.ok([0,2,4,6,8,12,20,40,80].includes(result.selected_shrinkage));
   assert.equal(result.governance.publish_allowed, false);
   assert.equal(result.markets.roi_available, false);
+  assert.equal(result.metrics.calibration.home_win.samples, result.test_rows);
+  assert.ok(result.metrics.calibration.home_win.expected_calibration_error >= 0);
+  assert.equal(result.metrics.calibration.home_win.bins.reduce((sum, bin) => sum + bin.samples, 0), result.test_rows);
 });
 
 test('backtest blocks small samples', () => {
