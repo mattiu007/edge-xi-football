@@ -75,3 +75,18 @@ test('excludes preseason, All-Star and international NBA games', () => {
   ],2025);
   assert.equal(regular[0].season_type,2);
 });
+
+test('retains games split across Parquet row chunks before finalizing', () => {
+  const accumulator = new Map();
+  aggregateNbaPlayByPlay([
+    row(1,10,25,20), row(2,20,50,42)
+  ], 2025, accumulator, false);
+  assert.equal(accumulator.size, 1);
+  const fixtures = aggregateNbaPlayByPlay([
+    row(3,30,75,61), row(4,40,100,90)
+  ], 2025, accumulator, false);
+  assert.equal(fixtures.size, 1);
+  const finalized = aggregateNbaPlayByPlay([], 2025, accumulator, true);
+  assert.equal(finalized.length, 1);
+  assert.deepEqual(finalized[0].quarters, [[25,20],[25,22],[25,19],[25,29]]);
+});
