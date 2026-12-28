@@ -76,7 +76,7 @@ test('team and total goal-over probabilities are ordered and bounded', () => {
 test('football history features use the last five earlier matches and exclude simultaneous kickoffs', () => {
   const rows = Array.from({ length: 7 }, (_, i) => ({
     fixture_id: i + 1,
-    scheduled_at: new Date(Date.UTC(2025, 0, i < 2 ? 1 : i)).toISOString(),
+    scheduled_at: new Date(Date.UTC(2025, 0, i < 2 ? 1 : i + 1)).toISOString(),
     competition_id: 1,
     home_team_id: 10,
     away_team_id: 99 + i,
