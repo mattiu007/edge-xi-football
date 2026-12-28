@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import { auditOpenFootballDataset } from '../lib/open-football-dataset.js';
 import { inspectHfParquetSource, openHfParquet, readHfParquetRows } from '../lib/huggingface-football-source.js';
 import { buildBasketballSeasonJobs, normalizeBasketballTeamSchedule, verifyBasketballSeasonCoverage } from '../lib/basketball-season-import.js';
+import { importOpenFootballSource, OPENFOOTBALL_IMPORT_CONFIRM, OPENFOOTBALL_IMPORT_RESOURCE, OPENFOOTBALL_IMPORT_SOURCES } from '../lib/openfootball-import.js';
 
 export const config = { maxDuration: 60 };
 
@@ -1122,6 +1123,108 @@ export default async function handler(req, res) {
   if(!connection) return res.status(503).json({ok:false,error:'Database connection is not configured.'});
   try {
     const sql=neon(connection);
+    if (body.mode === 'openfootball-history-status') {
+      if (process.env.VERCEL_ENV !== 'preview')
+        return res.status(403).json({ok:false,error:'OpenFootball history status is Preview-only.'});
+      const sportRows=await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;
+      if(!sportRows.length)return res.status(409).json({ok:false,error:'Football sport is not configured.'});
+      const sportId=sportRows[0].id;
+      const [state,counts,coverage,runs]=await Promise.all([
+        sql`SELECT cursor_value,status,last_success_at,last_attempt_at,metadata FROM public.provider_sync_state
+          WHERE sport_id=${sportId} AND provider='openfootball' AND resource=${OPENFOOTBALL_IMPORT_RESOURCE}`,
+        sql`SELECT count(*)::int AS fixtures,count(*) FILTER(WHERE status='finished')::int AS finished,
+          count(DISTINCT competition_id)::int AS competitions FROM public.fixtures
+          WHERE sport_id=${sportId} AND provider='openfootball'`,
+        sql`SELECT c.name,c.season,count(f.id)::int AS fixtures,min(f.scheduled_at)::date AS first_date,
+          max(f.scheduled_at)::date AS last_date FROM public.competitions c
+          JOIN public.sports s ON s.id=c.sport_id LEFT JOIN public.fixtures f ON f.competition_id=c.id
+          WHERE s.code='football' AND c.provider='openfootball'
+          GROUP BY c.name,c.season ORDER BY c.name,c.season`,
+        sql`SELECT status,records_seen,records_inserted,records_updated,window_start,window_end,started_at,finished_at
+          FROM public.ingestion_runs WHERE sport_id=${sportId} AND provider='openfootball'
+          AND entity_type='openfootball_fixtures' ORDER BY started_at DESC LIMIT 5`
+      ]);
+      const saved=state[0]||null, cursor=saved?.cursor_value??'0';
+      const completed=cursor==='COMPLETE'?OPENFOOTBALL_IMPORT_SOURCES.length:Math.max(0,Math.min(OPENFOOTBALL_IMPORT_SOURCES.length,Number(cursor)||0));
+      return res.status(200).json({
+        ok:true,read_only:true,database_writes:0,sportapi_requests:0,
+        licence:'CC0-1.0',source_files_total:OPENFOOTBALL_IMPORT_SOURCES.length,
+        source_files_completed:completed,next_file:completed<OPENFOOTBALL_IMPORT_SOURCES.length?OPENFOOTBALL_IMPORT_SOURCES[completed]:null,
+        state:saved,counts:counts[0],coverage,runs
+      });
+    }
+    if (body.mode === 'openfootball-history-run') {
+      if (process.env.VERCEL_ENV !== 'preview')
+        return res.status(403).json({ok:false,error:'OpenFootball history import is Preview-only.'});
+      if (body.confirm !== OPENFOOTBALL_IMPORT_CONFIRM)
+        return res.status(400).json({ok:false,error:'The exact Preview OpenFootball import confirmation phrase is required.'});
+      const sportRows=await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;
+      if(!sportRows.length)return res.status(409).json({ok:false,error:'Football sport is not configured.'});
+      const sportId=sportRows[0].id,leaseId=Date.now()+'-'+Math.random().toString(36).slice(2);
+      const lock=await sql`
+        INSERT INTO public.provider_sync_state(sport_id,provider,resource,cursor_value,status,metadata,last_attempt_at)
+        VALUES(${sportId},'openfootball',${OPENFOOTBALL_IMPORT_RESOURCE},'0','running',
+          jsonb_build_object('lease_id',${leaseId}::text,'lease_until',(now()+interval '5 minutes')::text,
+            'files_total',${OPENFOOTBALL_IMPORT_SOURCES.length}::int,'licence','CC0-1.0'),now())
+        ON CONFLICT(sport_id,provider,resource) DO UPDATE SET
+          status='running',last_attempt_at=now(),
+          metadata=COALESCE(public.provider_sync_state.metadata,'{}'::jsonb)||
+            jsonb_build_object('lease_id',${leaseId}::text,'lease_until',(now()+interval '5 minutes')::text)
+        WHERE public.provider_sync_state.metadata->>'lease_until' IS NULL
+          OR (public.provider_sync_state.metadata->>'lease_until')::timestamptz<now()
+        RETURNING cursor_value,metadata
+      `;
+      if(!lock.length)return res.status(409).json({ok:false,error:'Another OpenFootball import batch is already running.'});
+      try {
+        const cursor=lock[0].cursor_value??'0';
+        if(cursor==='COMPLETE'){
+          await sql`UPDATE public.provider_sync_state SET status='success',metadata=COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until'
+            WHERE sport_id=${sportId} AND provider='openfootball' AND resource=${OPENFOOTBALL_IMPORT_RESOURCE}
+              AND metadata->>'lease_id'=${leaseId}`;
+          return res.status(200).json({ok:true,complete:true,status:'success',source_files_completed:OPENFOOTBALL_IMPORT_SOURCES.length,
+            source_files_total:OPENFOOTBALL_IMPORT_SOURCES.length,database_writes:false,sportapi_requests:0});
+        }
+        const index=Number(cursor);
+        if(!Number.isInteger(index)||index<0||index>=OPENFOOTBALL_IMPORT_SOURCES.length)
+          throw new Error('Saved OpenFootball source cursor is invalid.');
+        const source=OPENFOOTBALL_IMPORT_SOURCES[index];
+        const result=await importOpenFootballSource(sql,sportId,source);
+        await sql`INSERT INTO public.ingestion_runs(sport_id,provider,entity_type,window_start,window_end,status,
+          records_seen,records_inserted,records_updated,started_at,finished_at)
+          VALUES(${sportId},'openfootball','openfootball_fixtures',${result.first_date},${result.last_date},'success',
+            ${result.parsed_rows},${result.fixtures_inserted},${result.fixtures_updated},now(),now())`;
+        const nextIndex=index+1,complete=nextIndex>=OPENFOOTBALL_IMPORT_SOURCES.length;
+        const previous=lock[0].metadata||{};
+        const metadata={
+          ...previous,plan_id:'openfootball-cc0-major-football-2022-2027-v1',
+          files_total:OPENFOOTBALL_IMPORT_SOURCES.length,files_completed:nextIndex,
+          parsed_rows_total:Number(previous.parsed_rows_total||0)+result.parsed_rows,
+          finished_rows_total:Number(previous.finished_rows_total||0)+result.finished_rows,
+          fixtures_inserted_total:Number(previous.fixtures_inserted_total||0)+result.fixtures_inserted,
+          fixtures_updated_total:Number(previous.fixtures_updated_total||0)+result.fixtures_updated,
+          last_source:result.source,last_batch:result,last_completed_at:new Date().toISOString(),licence:'CC0-1.0'
+        };
+        await sql`UPDATE public.provider_sync_state SET cursor_value=${complete?'COMPLETE':String(nextIndex)},
+          status=${complete?'success':'partial'},last_success_at=now(),last_attempt_at=now(),
+          metadata=${JSON.stringify(metadata)}::jsonb-'lease_id'-'lease_until'
+          WHERE sport_id=${sportId} AND provider='openfootball' AND resource=${OPENFOOTBALL_IMPORT_RESOURCE}
+            AND metadata->>'lease_id'=${leaseId}`;
+        return res.status(200).json({
+          ok:true,read_only:false,database_writes:true,sportapi_requests:0,source_requests:1,
+          status:complete?'success':'partial',complete,licence:'CC0-1.0',
+          source_files_completed:nextIndex,source_files_total:OPENFOOTBALL_IMPORT_SOURCES.length,
+          next_file:complete?null:OPENFOOTBALL_IMPORT_SOURCES[nextIndex],result
+        });
+      } catch(error) {
+        await sql`UPDATE public.provider_sync_state SET status='failed',last_attempt_at=now(),
+          metadata=(COALESCE(metadata,'{}'::jsonb)-'lease_id'-'lease_until')||
+            jsonb_build_object('last_error',${String(error.message||error).slice(0,800)}::text)
+          WHERE sport_id=${sportId} AND provider='openfootball' AND resource=${OPENFOOTBALL_IMPORT_RESOURCE}
+            AND metadata->>'lease_id'=${leaseId}`;
+        return res.status(500).json({ok:false,error:String(error.message||'OpenFootball import failed').slice(0,800),
+          read_only:false,database_writes:false,sportapi_requests:0});
+      }
+    }
     if (body.mode === 'hf-football-import-status') {
       const sportRows = await sql`SELECT id FROM public.sports WHERE code='football' LIMIT 1`;
       if (!sportRows.length) return res.status(409).json({ok:false,error:'Football sport is not configured.'});
