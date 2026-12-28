@@ -14,7 +14,7 @@ The previous 1,196-date importer marked COMPLETE despite only 19 distinct basket
 
 ### NBA
 
-- SportsDataverse `hoopR-nba-stats-data` publishes season-level schedules, play-by-play and team box-score datasets. Team box-score coverage is documented for seasons 1997–2027, with per-season files and game identifiers.
+- SportsDataverse `hoopR-nba-data` publishes ESPN play-by-play Parquet releases for seasons 2002–2027 (2027 is the current partial season). The release contains 25 season files; the 26 Parquet assets enumerated in the current release total about 609 MB. The play-by-play schema includes game ID, date/time, period number, cumulative home/away scores, team IDs, season type and `score_source`.
 - Its data is marked CC BY 4.0 by SportsDataverse. Attribution is required. The license note expressly does not grant rights held by upstream sources.
 - The team box-score table documents final points and team statistics, but not Q1–Q4 point totals. Quarter totals must be derived from validated play-by-play period scores or sourced from a dedicated period box-score dataset. Do not fabricate quarter scores from final scores.
 - Candidate acquisition order: schedule master for stable game identity; team box scores for final scores; play-by-play for quarter reconstruction, with game-by-game reconciliation against final scores. Retain source attribution and dataset/version metadata.
@@ -28,7 +28,7 @@ The previous 1,196-date importer marked COMPLETE despite only 19 distinct basket
 
 ### EuroLeague and EuroCup
 
-- The `McNews11/euroleague-open-data` repository is unofficial and says only E2024, E2025, U2024 and U2025 are loaded. Its advertised 52-season / 12,122-game coverage is a measured upstream/API inventory, not a completed local backfill.
+- The `hoopR` wrapper documents a public, keyless EuroLeague Competition Engine API: season games are available from `/v2/competitions/{E|U}/seasons/{season_code}/games`; game box scores expose period/quarter scores through the live Boxscore endpoint. This provides a route to enumerate and validate both E (EuroLeague) and U (EuroCup) seasons. The wrapper explicitly says the API is unofficial and unsupported by EuroLeague Basketball.\n- The `McNews11/euroleague-open-data` repository is unofficial and says only E2024, E2025, U2024 and U2025 are loaded. Its advertised 52-season / 12,122-game coverage is a measured upstream/API inventory, not a completed local backfill.
 - Its README says the full backfill has not started. Its disclaimer says the underlying match data belongs to EuroLeague Basketball and its data partners; the repository's MIT code licence does not license the match data. Commercial use may require a licence.
 - Its API notes report quarter/period inconsistencies in about 40% of games for certain period arrays. Those arrays cannot be accepted blindly.
 - Do not import this repository's match data into Edge XI or distribute it without documented rights. It can guide schema design and data-quality tests only.
@@ -53,9 +53,9 @@ The previous 1,196-date importer marked COMPLETE despite only 19 distinct basket
 
 ## References
 
-- SportsDataverse NBA dataset and CC BY 4.0 terms: https://github.com/sportsdataverse/hoopR-nba-stats-data
+- SportsDataverse NBA ESPN play-by-play release and schema: https://github.com/sportsdataverse/hoopR-nba-data/blob/main/docs/datasets/pbp.md\n- SportsDataverse NBA dataset and CC BY 4.0 terms: https://github.com/sportsdataverse/hoopR-nba-data
 - SportsDataverse NBA team box-score coverage and schema: https://github.com/sportsdataverse/hoopR-nba-stats-data/blob/main/docs/datasets/team_boxscores.md
-- nblR historical match results and period-score fields: https://jaseziv.github.io/nblR/articles/using-nblR.html
+- nblR historical match results and period-score fields: https://jaseziv.github.io/nblR/articles/using-nblR.html\n- nblR published CSV/RDS data release assets: https://github.com/JaseZiv/nblr_data/releases
 - nblR package licence (GPL-3; package code licence is not a data licence): https://github.com/JaseZiv/nblR
-- EuroLeague / EuroCup open-data coverage and data-rights disclaimer: https://github.com/McNews11/euroleague-open-data
+- EuroLeague / EuroCup API wrapper and period box-score documentation: https://hoopr.sportsdataverse.org/articles/international-basketball-leagues.html\n- EuroLeague / EuroCup open-data coverage and data-rights disclaimer: https://github.com/McNews11/euroleague-open-data
 - EuroLeague / EuroCup API notes and period-data quality caveats: https://github.com/McNews11/euroleague-open-data/blob/main/docs/api-notes.md
