@@ -5,12 +5,14 @@ import { buildBasketballGovernanceReport } from '../lib/basketball-governance.js
 import { evaluateBasketballOverMarkets } from '../lib/basketball-market-evaluation.js';
 import { buildBasketballDataQualityReport } from '../lib/basketball-data-quality.js';
 import { runFootballBacktest } from '../lib/football-models.js';
+import { auditOpenFootballHistory } from '../lib/openfootball-history.js';
 
 const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
 export default async function handler(req, res) {
   Object.entries(headers).forEach(([k, v]) => res.setHeader(k, v));
   if (req.method !== 'GET') return res.status(405).json({ ok: false, error: 'GET required' });
   if (req.query?.dataset === 'football-catalogue') return footballCatalogueDataset(req, res);
+  if (req.query?.dataset === 'football-open-data-audit') return footballOpenDataAudit(req, res);
   const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
   if (req.query?.dataset === 'basketball') return basketballDataset(req, res, connection);
@@ -561,5 +563,17 @@ async function footballCatalogueDataset(req, res) {
   } catch (error) {
     console.error('Edge XI football catalogue request failed', error);
     return res.status(502).json({ ok: false, error: 'Could not load the football competition catalogue.', read_only: true, database_writes: 0 });
+  }
+}
+
+
+async function footballOpenDataAudit(req,res) {
+  try {
+    const result = await auditOpenFootballHistory();
+    res.setHeader('Cache-Control','public, s-maxage=86400, stale-while-revalidate=86400');
+    return res.status(200).json(result);
+  } catch (error) {
+    console.error('Edge XI OpenFootball history audit failed',error);
+    return res.status(502).json({ok:false,read_only:true,database_writes:0,sportapi_requests:0,error:'Could not audit public-domain football history sources.'});
   }
 }
