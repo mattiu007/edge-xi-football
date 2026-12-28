@@ -1,0 +1,23 @@
+name: Edge XI football branch checks
+
+on:
+  push:
+    branches: [preview/unique-index-audit]
+  pull_request:
+    branches: [preview/unique-index-audit]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock
+      - run: npm test
+      - name: Check Vercel Hobby function limit
+        run: |
+          count=$(find api -maxdepth 1 -type f -name '*.js' | wc -l)
+          echo "API function files: $count"
+          test "$count" -le 12
