@@ -61,3 +61,17 @@ test('uses the final ordered row within each period and rejects score regression
   ], 2025);
   assert.equal(bad.length, 0);
 });
+
+test('excludes preseason, All-Star and international NBA games', () => {
+  for (const season_type of [1,3,9]) {
+    const fixtures = aggregateNbaPlayByPlay([
+      row(1,10,25,20,{season_type}), row(2,20,50,42,{season_type}),
+      row(3,30,75,61,{season_type}), row(4,40,100,90,{season_type})
+    ],2025);
+    assert.equal(fixtures.length,0);
+  }
+  const regular = aggregateNbaPlayByPlay([
+    row(1,10,25,20), row(2,20,50,42), row(3,30,75,61), row(4,40,100,90)
+  ],2025);
+  assert.equal(regular[0].season_type,2);
+});
