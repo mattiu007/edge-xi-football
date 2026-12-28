@@ -270,15 +270,16 @@ async function runHfImportPreview(){
   const response=await fetch('/api/historical-import-design-audit',{method:'POST',headers:{'content-type':'application/json',accept:'application/json'},body:JSON.stringify({mode:'hf-football-import-preview',token})});
   const data=await response.json();
   if(!response.ok||!data.ok)throw new Error(data.error||'Preview request failed');
-  const leagues=Array.isArray(data.league_season_counts)?data.league_season_counts:[];
-  const coverage=Array.isArray(data.source_coverage)?data.source_coverage:[];
+  const leagueCounts=data.per_league_season||{};
+  const leagues=Object.entries(leagueCounts).map(([key,value])=>({label:key,count:value}));
+  const coverage=Array.isArray(data.source_league_coverage)?data.source_league_coverage:[];
   const summary=[
    '<div class="grid" style="margin:10px 0">',
-   ...[['Source rows scanned',data.source_rows_scanned],['Candidate fixtures',data.candidate_fixtures],['Unique teams',data.unique_teams],['Progress',data.progress_pct==null?'—':Number(data.progress_pct).toFixed(2)+'%']].map(([label,value])=>'<div class="metric"><label>'+esc(label)+'</label><strong>'+esc(value??'—')+'</strong></div>'),
+   ...[['Source rows scanned',data.source_rows_scanned],['Candidate fixtures',data.candidate_fixtures],['Unique teams',data.unique_teams],['Progress',data.progress_percent==null?'—':Number(data.progress_percent).toFixed(2)+'%']].map(([label,value])=>'<div class="metric"><label>'+esc(label)+'</label><strong>'+esc(value??'—')+'</strong></div>'),
    '</div>',
    '<p class="notice">Read-only: '+num(data.database_writes)+' database writes · '+num(data.provider_requests)+' provider requests. Source: '+esc(data.source||'Hugging Face')+'. Rows '+esc(data.row_start??'—')+'–'+esc(data.row_end??'—')+' of '+esc(data.total_source_rows??'—')+'.</p>',
-   '<details><summary><b>League and season mapping</b></summary><div class="tablewrap"><table class="data-table"><thead><tr><th>Competition</th><th>Season</th><th>Fixtures</th></tr></thead><tbody>'+ (leagues.length?leagues.map(x=>'<tr><td>'+esc(x.competition||x.league||'Unmapped')+'</td><td>'+esc(x.season||'—')+'</td><td>'+num(x.fixtures??x.count)+'</td></tr>').join(''):'<tr><td colspan="3">No mapped league-season rows returned.</td></tr>')+'</tbody></table></div></details>',
-   '<details><summary><b>Source coverage and skipped rows</b></summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:11px">'+esc(JSON.stringify({source_coverage:coverage,skipped:data.skipped||data.skipped_counts||{}},null,2))+'</pre></details>'
+   '<details><summary><b>League and season mapping</b></summary><div class="tablewrap"><table class="data-table"><thead><tr><th>Competition</th><th>Season</th><th>Fixtures</th></tr></thead><tbody>'+ (leagues.length?leagues.map(x=>'<tr><td>'+esc(x.label||'Unmapped')+'</td><td>—</td><td>'+num(x.count)+'</td></tr>').join(''):'<tr><td colspan="3">No mapped league-season rows returned.</td></tr>')+'</tbody></table></div></details>',
+   '<details><summary><b>Source coverage and skipped rows</b></summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:11px">'+esc(JSON.stringify({source_league_coverage:coverage,skipped:data.skipped||{}},null,2))+'</pre></details>'
   ];
   out.innerHTML=summary.join('');
  }catch(error){out.textContent='Preview failed: '+error.message+'. No import was started.'}
