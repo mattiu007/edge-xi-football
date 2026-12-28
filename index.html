@@ -68,6 +68,10 @@
 <details class="panel"><summary><b>Competition breakdown</b><span class="sub">Out-of-sample results by competition</span></summary>
 <div class="tablewrap"><table class="data-table"><thead><tr><th>Competition</th><th>Fixtures</th><th>1X2 accuracy</th><th>1X2 Brier</th><th>Goal MAE</th></tr></thead><tbody id="football-competition-rows"><tr><td colspan="5" class="muted">Loading competition results…</td></tr></tbody></table></div>
 </details>
+<details class="panel"><summary><b>Probability reliability</b><span class="sub">Holdout calibration diagnostics</span></summary>
+<p class="notice">Expected calibration error compares predicted probabilities with observed frequencies. Lower is better. The largest-bin gap can be noisy when a bin has few fixtures.</p>
+<div class="tablewrap"><table class="data-table"><thead><tr><th>Market</th><th>Samples</th><th>Expected calibration error</th><th>Largest bin gap</th></tr></thead><tbody id="football-calibration-rows"><tr><td colspan="4" class="muted">Loading calibration diagnostics…</td></tr></tbody></table></div>
+</details>
 <p class="notice">No predictions are saved or published. No SportAPI calls are made. Forecast quality is evaluated against actual match results.</p>
 </section>
 <section id="page-basketball" class="hidden">
@@ -189,22 +193,25 @@ async function loadFootballAnalytics(){
    note.textContent='Chronological holdout: '+num(ev.train_rows)+' earlier fixtures, '+num(ev.validation_rows)+' internal validation fixtures for shrinkage selection, then '+num(ev.test_rows)+' unseen fixtures ('+new Date(ev.test_start).toLocaleDateString()+' to '+new Date(ev.test_end).toLocaleDateString()+'). Selected shrinkage: '+ev.selected_shrinkage+'. The model uses only each team’s five earlier completed matches and competition scoring rates available before kickoff. 1X2 accuracy '+(Number(m.outcome_accuracy)*100).toFixed(1)+'%; Brier '+Number(m.outcome_brier).toFixed(4)+' versus competition baseline '+Number(m.baseline_outcome_brier).toFixed(4)+'. '+(Number(m.brier_improvement_pct)>=0?'Brier improvement ':'Brier deterioration ')+Math.abs(Number(m.brier_improvement_pct)).toFixed(1)+'%. This is research evidence, not a publishing approval.';
    const rows=[
     ['1X2 outcome',m.samples,(Number(m.outcome_accuracy)*100).toFixed(1)+'% accuracy','Brier '+Number(m.baseline_outcome_brier).toFixed(4),'Brier '+Number(m.outcome_brier).toFixed(4)],
-    ['Total goals Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_1_5).toFixed(4),'—','No odds / ROI'],
-    ['Total goals Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_2_5).toFixed(4),'—','No odds / ROI'],
-    ['Total goals Over 3.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_3_5).toFixed(4),'—','No odds / ROI'],
-    ['Home team Over 0.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_0_5).toFixed(4),'—','No odds / ROI'],
-    ['Home team Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_1_5).toFixed(4),'—','No odds / ROI'],
-    ['Home team Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_2_5).toFixed(4),'—','No odds / ROI'],
-    ['Away team Over 0.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_0_5).toFixed(4),'—','No odds / ROI'],
-    ['Away team Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_1_5).toFixed(4),'—','No odds / ROI'],
-    ['Away team Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_2_5).toFixed(4),'—','No odds / ROI'],
-    ['Both teams to score',m.samples,'Brier '+Number(m.btts_brier).toFixed(4),'—','No odds / ROI'],
+    ['Total goals Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_1_5).toFixed(4),'—','—'],
+    ['Total goals Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_2_5).toFixed(4),'—','—'],
+    ['Total goals Over 3.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_3_5).toFixed(4),'—','—'],
+    ['Home team Over 0.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_0_5).toFixed(4),'—','—'],
+    ['Home team Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_1_5).toFixed(4),'—','—'],
+    ['Home team Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_2_5).toFixed(4),'—','—'],
+    ['Away team Over 0.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_0_5).toFixed(4),'—','—'],
+    ['Away team Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_1_5).toFixed(4),'—','—'],
+    ['Away team Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_2_5).toFixed(4),'—','—'],
+    ['Both teams to score',m.samples,'Brier '+Number(m.btts_brier).toFixed(4),'—','—'],
     ['Home goals',m.samples,'MAE '+Number(m.home_goals_mae).toFixed(3),'—','Goals'],
     ['Away goals',m.samples,'MAE '+Number(m.away_goals_mae).toFixed(3),'—','Goals']
    ];
    $('#football-backtest-rows').innerHTML=rows.map(r=>'<tr><td><b>'+r[0]+'</b></td><td>'+num(r[1])+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td></tr>').join('');
    const comps=ev.by_competition||[];
    $('#football-competition-rows').innerHTML=comps.length?comps.map(x=>'<tr><td><b>'+esc(x.competition)+'</b></td><td>'+num(x.samples)+'</td><td>'+(Number(x.metrics.outcome_accuracy)*100).toFixed(1)+'%</td><td>'+Number(x.metrics.outcome_brier).toFixed(4)+'</td><td>'+((Number(x.metrics.home_goals_mae)+Number(x.metrics.away_goals_mae))/2).toFixed(3)+'</td></tr>').join(''):'<tr><td colspan="5" class="muted">No competition holdout rows.</td></tr>';
+   const calibration=m.calibration||{};
+   const calibrationLabels=[['1X2 · Home win','home_win'],['1X2 · Draw','draw'],['1X2 · Away win','away_win'],['Total goals Over 1.5','over_1_5'],['Total goals Over 2.5','over_2_5'],['Total goals Over 3.5','over_3_5'],['Home team Over 0.5','home_over_0_5'],['Home team Over 1.5','home_over_1_5'],['Home team Over 2.5','home_over_2_5'],['Away team Over 0.5','away_over_0_5'],['Away team Over 1.5','away_over_1_5'],['Away team Over 2.5','away_over_2_5'],['Both teams to score','btts_yes']];
+   $('#football-calibration-rows').innerHTML=calibrationLabels.map(([label,key])=>{const c=calibration[key]||{};return '<tr><td><b>'+label+'</b></td><td>'+num(c.samples)+'</td><td>'+(c.expected_calibration_error==null?'—':Number(c.expected_calibration_error).toFixed(4))+'</td><td>'+(c.max_calibration_error==null?'—':Number(c.max_calibration_error).toFixed(4))+'</td></tr>';}).join('');
   }else{
    note.textContent=ev.message||'Insufficient chronological history for an out-of-sample evaluation.';
    $('#football-backtest-rows').innerHTML='<tr><td colspan="5" class="muted">'+esc(ev.message||'More eligible fixtures are required.')+'</td></tr>';
