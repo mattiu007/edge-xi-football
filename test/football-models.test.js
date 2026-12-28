@@ -16,7 +16,7 @@ test('Poisson distribution is normalized and non-negative', () => {
 test('score probabilities are bounded and coherent', () => {
   const result = footballScoreProbabilities(1.5, 1.1);
   assert.ok(Math.abs(result.home_win + result.draw + result.away_win - 1) < 1e-10);
-  for (const key of ['over_2_5','btts_yes']) assert.ok(result[key] >= 0 && result[key] <= 1);
+  for (const key of ['over_1_5','over_2_5','over_3_5','home_over_0_5','home_over_1_5','home_over_2_5','away_over_0_5','away_over_1_5','away_over_2_5','btts_yes']) assert.ok(result[key] >= 0 && result[key] <= 1);
 });
 
 test('forecast uses prior team and competition rates', () => {
@@ -56,4 +56,18 @@ test('backtest blocks small samples', () => {
   const result = runFootballBacktest([]);
   assert.equal(result.status, 'insufficient_data');
   assert.equal(result.governance, undefined);
+});
+
+
+test('team and total goal-over probabilities are ordered and bounded', () => {
+  const result = footballScoreProbabilities(1.6, 1.1);
+  assert.ok(result.over_1_5 >= result.over_2_5);
+  assert.ok(result.over_2_5 >= result.over_3_5);
+  assert.ok(result.home_over_0_5 >= result.home_over_1_5);
+  assert.ok(result.home_over_1_5 >= result.home_over_2_5);
+  assert.ok(result.away_over_0_5 >= result.away_over_1_5);
+  assert.ok(result.away_over_1_5 >= result.away_over_2_5);
+  for (const key of ['over_1_5','over_2_5','over_3_5','home_over_0_5','home_over_1_5','home_over_2_5','away_over_0_5','away_over_1_5','away_over_2_5']) {
+    assert.ok(result[key] >= 0 && result[key] <= 1, key);
+  }
 });
