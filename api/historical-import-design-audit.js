@@ -141,6 +141,7 @@ async function historicalImportHandler(req,res){
  sql`SELECT status,records_seen,records_inserted,records_updated,window_start,window_end,started_at,finished_at,error_message FROM public.ingestion_runs WHERE provider=${P} AND entity_type='fixtures' AND sport_id=(SELECT id FROM public.sports WHERE code='football' LIMIT 1) ORDER BY started_at DESC LIMIT 5`]);
  return res.status(200).json({ok:true,read_only:true,database_writes:0,provider_requests:0,ready:p.ready,total_dates:p.days.length,state:s[0]||null,fixtures:c[0]?.n||0,recent_runs:r});
  }
+ if(b.mode==='run')return res.status(410).json({ok:false,error:'The legacy SportAPI football date importer is retired. Its 59 recorded batches consumed 292 requests but returned zero fixtures. Use bulk historical datasets; no provider request or database write was made.',read_only:true,provider_requests:0,database_writes:0});
  if(b.mode!=='run'||b.confirm!==CONFIRM)return res.status(400).json({ok:false,error:'Run requires the exact explicit confirmation phrase.'});
  if(!p.ready)return res.status(409).json({ok:false,error:'Historical plan is not ready.'});
  const key=process.env.SPORTAPI_KEY;if(!key)return res.status(503).json({ok:false,error:'SportAPI key unavailable'});
