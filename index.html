@@ -54,7 +54,7 @@
 </section>
 <section id="page-coverage" class="hidden"><h2 class="section-title">Historical data coverage</h2><p class="section-copy">A read-only view of catalogue depth versus actual ingested fixtures. A competition in the catalogue is not evidence that its historical matches are available.</p><div class="grid" id="coverage-metrics"><div class="metric"><label>Competitions</label><strong>—</strong></div><div class="metric"><label>Competitions with fixtures</label><strong>—</strong></div><div class="metric"><label>Fixtures</label><strong>—</strong></div><div class="metric"><label>Coverage ratio</label><strong>—</strong></div></div><div class="panel"><div class="panelhead"><h2>Coverage by sport, provider and season</h2><span class="sub" id="coverage-updated">Live database query</span></div><div class="tablewrap"><table class="data-table"><thead><tr><th>Sport</th><th>Provider</th><th>Season</th><th>Competitions</th><th>With fixtures</th><th>Fixtures</th><th>First fixture</th><th>Latest fixture</th></tr></thead><tbody id="coverage-list"><tr><td colspan="8" class="muted">Select Data coverage to load.</td></tr></tbody></table></div></div><div class="panel"><h2>Fixture statuses by provider</h2><div class="list" id="coverage-statuses"><div class="empty">Select Data coverage to load.</div></div></div></section><section id="page-football" class="hidden">
 <h2 class="section-title">Football analytics</h2>
-<p class="section-copy">A transparent, chronological baseline built from completed football history. Forecasts remain in research until calibration, odds validation and governance gates are passed.</p>
+<p class="section-copy">A transparent, chronological baseline built from completed football history. Includes total-goals and separate home/away team-goals overs. Forecasts remain in research until calibration, odds validation and governance gates are passed.</p>
 <div class="grid" id="football-model-metrics">
 <div class="metric"><label>Finished fixtures</label><strong>—</strong></div><div class="metric"><label>Eligible history</label><strong>—</strong></div><div class="metric"><label>Competitions</label><strong>—</strong></div><div class="metric"><label>Holdout fixtures</label><strong>—</strong></div>
 </div>
@@ -189,7 +189,15 @@ async function loadFootballAnalytics(){
    note.textContent='Chronological holdout: '+num(ev.train_rows)+' earlier fixtures, '+num(ev.validation_rows)+' internal validation fixtures for shrinkage selection, then '+num(ev.test_rows)+' unseen fixtures ('+new Date(ev.test_start).toLocaleDateString()+' to '+new Date(ev.test_end).toLocaleDateString()+'). Selected shrinkage: '+ev.selected_shrinkage+'. The model uses only each team’s five earlier completed matches and competition scoring rates available before kickoff. 1X2 accuracy '+(Number(m.outcome_accuracy)*100).toFixed(1)+'%; Brier '+Number(m.outcome_brier).toFixed(4)+' versus competition baseline '+Number(m.baseline_outcome_brier).toFixed(4)+'. '+(Number(m.brier_improvement_pct)>=0?'Brier improvement ':'Brier deterioration ')+Math.abs(Number(m.brier_improvement_pct)).toFixed(1)+'%. This is research evidence, not a publishing approval.';
    const rows=[
     ['1X2 outcome',m.samples,(Number(m.outcome_accuracy)*100).toFixed(1)+'% accuracy','Brier '+Number(m.baseline_outcome_brier).toFixed(4),'Brier '+Number(m.outcome_brier).toFixed(4)],
-    ['Over 2.5 goals',m.samples,'Brier '+Number(m.over_2_5_brier).toFixed(4),'—','No odds / ROI'],
+    ['Total goals Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_1_5).toFixed(4),'—','No odds / ROI'],
+    ['Total goals Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_2_5).toFixed(4),'—','No odds / ROI'],
+    ['Total goals Over 3.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_3_5).toFixed(4),'—','No odds / ROI'],
+    ['Home team Over 0.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_0_5).toFixed(4),'—','No odds / ROI'],
+    ['Home team Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_1_5).toFixed(4),'—','No odds / ROI'],
+    ['Home team Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_2_5).toFixed(4),'—','No odds / ROI'],
+    ['Away team Over 0.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_0_5).toFixed(4),'—','No odds / ROI'],
+    ['Away team Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_1_5).toFixed(4),'—','No odds / ROI'],
+    ['Away team Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_2_5).toFixed(4),'—','No odds / ROI'],
     ['Both teams to score',m.samples,'Brier '+Number(m.btts_brier).toFixed(4),'—','No odds / ROI'],
     ['Home goals',m.samples,'MAE '+Number(m.home_goals_mae).toFixed(3),'—','Goals'],
     ['Away goals',m.samples,'MAE '+Number(m.away_goals_mae).toFixed(3),'—','Goals']
