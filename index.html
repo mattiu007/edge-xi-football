@@ -182,7 +182,7 @@ async function loadFootballAnalytics(){
  const metrics=$('#football-model-metrics'),note=$('#football-model-note'),status=$('#football-model-status');
  $('#football-backtest-rows').innerHTML='<tr><td colspan="5" class="muted">Running chronological evaluation…</td></tr>';
  try{
-  const d=await get('/api/football-model'),sum=d.summary||{},ev=d.evaluation||{},m=ev.metrics||{};
+  const d=await get('/api/overview?dataset=football-model'),sum=d.summary||{},ev=d.evaluation||{},m=ev.metrics||{};
   metrics.innerHTML=[['Finished fixtures',sum.finished_fixtures],['Eligible history',sum.eligible_fixtures],['Competitions',sum.competitions],['Holdout fixtures',ev.test_rows||0]].map(([l,v])=>'<div class="metric"><label>'+l+'</label><strong>'+num(v)+'</strong></div>').join('');
   status.textContent=ev.status==='evaluated'?'Research backtest complete':'Research · insufficient sample';
   if(ev.status==='evaluated'){
