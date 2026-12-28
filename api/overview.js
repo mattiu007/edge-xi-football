@@ -406,6 +406,7 @@ async function footballModelDataset(req, res, connection) {
     const sql = neon(connection);
     const rawRows = await sql`
       SELECT f.id AS fixture_id, f.scheduled_at, f.competition_id,
+        c.provider || ':' || c.provider_competition_id AS competition_key,
         f.home_team_id, f.away_team_id, f.home_score::numeric AS home_score,
         f.away_score::numeric AS away_score, c.name AS competition, c.season
       FROM public.fixtures f
