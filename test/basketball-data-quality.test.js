@@ -9,7 +9,7 @@ test('reports complete historical data coverage without approving publication', 
       games_missing_quarter_data: 0, games_missing_team_history: 0,
       active_markets: 22, markets_with_lines: 21, odds_snapshots: 300, odds_with_lines: 280
     },
-    markets: [{ market_code: 'points_over', active_markets: 21, markets_with_lines: 21 }]
+    markets: [{ market_code: 'points_over', active_markets: 21, markets_with_lines: 21, odds_snapshots: 300, odds_with_lines: 280 }]
   });
   assert.equal(report.status, 'complete');
   assert.equal(report.gates.find(x => x.key === 'quarter_score_completeness').status, 'passed');
