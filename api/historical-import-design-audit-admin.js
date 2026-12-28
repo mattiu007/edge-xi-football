@@ -104,7 +104,7 @@ openfootballRunButton.addEventListener('click',async()=>{
    document.querySelector('#openfootballOutput').textContent=JSON.stringify({files_completed_this_click:files,stopped_by_user:stopOpenFootball,last_batch:d},null,2);
    if(d.complete||d.status!=='partial')break;
   }
- }catch(e){document.querySelector('#openfootballOutput').textContent='Stopped: '+e.message+'\nUse Check OpenFootball import progress before continuing.'}
+ }catch(e){document.querySelector('#openfootballOutput').textContent='Stopped: '+e.message+'\\nUse Check OpenFootball import progress before continuing.'}
  finally{openfootballRunButton.disabled=false;openfootballStopButton.disabled=true;openfootballStopButton.textContent='Stop after current file';openfootballRunButton.textContent='Start / continue OpenFootball import'}
 });
 async function importerRequest(mode,extra={}){const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);try{const r=await fetch('/api/historical-import-design-audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:document.querySelector('#token').value,mode,...extra}),signal:controller.signal});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch{throw new Error('Server returned a non-JSON response (HTTP '+r.status+'): '+raw.slice(0,300))}if(!r.ok||!d.ok)throw new Error((d.error||'Importer request failed')+' (HTTP '+r.status+')');return d}catch(error){if(error.name==='AbortError')throw new Error('The server did not respond within 45 seconds. No further request was sent. Check progress before retrying.');throw error}finally{clearTimeout(timeout)}}
