@@ -30,7 +30,6 @@ const validModel = () => ({
     train_rows: 160,
     test_rows: 40,
     baseline_improved: true,
-    market_evaluation: { status: 'passed', samples: 40, roi_units: 2.1 },
     calibration: { status: 'passed', samples: 40, brier_score: 0.18, log_loss: 0.52 }
   }
 });
@@ -66,7 +65,7 @@ test('duplicate active versions in one market family conflict', () => {
   assert.ok(result.models.every(model => model.status === 'active_conflict'));
 });
 
-test('publication requires a future fixture and pre-event odds', () => {
+test('publication requires a future fixture and a valid model probability, not bookmaker odds', () => {
   const model = validModel();
   const fixture = {
     sport: 'basketball',
@@ -74,23 +73,23 @@ test('publication requires a future fixture and pre-event odds', () => {
     away_team_id: 20,
     scheduled_at: '2027-01-01T18:00:00.000Z'
   };
-  const oddsSnapshot = {
-    market_code: 'points_over',
-    captured_at: '2027-01-01T17:00:00.000Z',
-    decimal_odds: 1.9,
-    is_suspended: false
-  };
+  const prediction = { market_code: 'points_over', probability: 0.62 };
   assert.equal(canPublishPrediction({
     modelVersion: model,
     fixture,
-    oddsSnapshot,
+    prediction,
     now: new Date('2026-12-26T12:00:00.000Z')
   }).allowed, true);
-  oddsSnapshot.captured_at = '2027-01-01T18:01:00.000Z';
   assert.equal(canPublishPrediction({
     modelVersion: model,
     fixture,
-    oddsSnapshot,
+    prediction: { market_code: 'points_over', probability: 1.2 },
+    now: new Date('2026-12-26T12:00:00.000Z')
+  }).allowed, false);
+  assert.equal(canPublishPrediction({
+    modelVersion: model,
+    fixture: { ...fixture, scheduled_at: '2026-12-25T18:00:00.000Z' },
+    prediction,
     now: new Date('2026-12-26T12:00:00.000Z')
   }).allowed, false);
 });
