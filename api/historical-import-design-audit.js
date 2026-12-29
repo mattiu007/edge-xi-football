@@ -132,7 +132,7 @@ async function historicalImportHandler(req,res){
  if(req.method!=='POST')return res.status(405).json({ok:false,error:'POST required'});
  let b=req.body||{};if(typeof b==='string'){try{b=JSON.parse(b)}catch{b={}}}
  if(!process.env.EDGE_XI_INGEST_TOKEN||b.token!==process.env.EDGE_XI_INGEST_TOKEN)return res.status(401).json({ok:false,error:'Unauthorized'});
- const db=process.env.POSTGRES_URL||process.env.DATABASE_URL||process.env.NEON_DATABASE_URL;if(!db)return res.status(503).json({ok:false,error:'Database unavailable'});
+ const db=process.env.EDGE_XI_BASKETBALL_POSTGRES_URL || process.env.POSTGRES_URL||process.env.DATABASE_URL||process.env.NEON_DATABASE_URL;if(!db)return res.status(503).json({ok:false,error:'Database unavailable'});
  const sql=neon(db);let sport=null,locked=false,run=null,requests=0;
  try{
  const p=await plan(sql);
@@ -1098,7 +1098,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type','application/json');
     if (process.env.VERCEL_ENV !== 'preview')
       return res.status(403).json({ok:false,error:'Hugging Face historical import preview is Preview-only.'});
-    const connection=process.env.POSTGRES_URL||process.env.DATABASE_URL||process.env.NEON_DATABASE_URL;
+    const connection=process.env.EDGE_XI_BASKETBALL_POSTGRES_URL || process.env.POSTGRES_URL||process.env.DATABASE_URL||process.env.NEON_DATABASE_URL;
     if(!connection) return res.status(503).json({ok:false,error:'Database connection is not configured.'});
     try {
       const sql=neon(connection);
@@ -1121,7 +1121,7 @@ export default async function handler(req, res) {
   if(typeof body==='string'){try{body=JSON.parse(body)}catch{body={}}}
   if(!process.env.EDGE_XI_INGEST_TOKEN || body.token!==process.env.EDGE_XI_INGEST_TOKEN)
     return res.status(401).json({ok:false,error:'Unauthorized. Check the Preview ingest token.'});
-  const connection=process.env.POSTGRES_URL||process.env.DATABASE_URL||process.env.NEON_DATABASE_URL;
+  const connection=process.env.EDGE_XI_BASKETBALL_POSTGRES_URL || process.env.POSTGRES_URL||process.env.DATABASE_URL||process.env.NEON_DATABASE_URL;
   if(!connection) return res.status(503).json({ok:false,error:'Database connection is not configured.'});
   try {
     const sql=neon(connection);
