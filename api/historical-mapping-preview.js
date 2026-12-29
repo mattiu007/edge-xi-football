@@ -33,7 +33,7 @@ export default async function handler(req, res) {
   if (!process.env.EDGE_XI_INGEST_TOKEN || body.token !== process.env.EDGE_XI_INGEST_TOKEN) {
     return res.status(401).json({ ok: false, error: 'Unauthorized. Check the Preview ingest token.' });
   }
-  const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
+  const connection = process.env.EDGE_XI_BASKETBALL_POSTGRES_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
   const key = process.env.SPORTAPI_KEY;
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured.' });
   if (!key) return res.status(503).json({ ok: false, error: 'SportAPI key is not configured.' });
