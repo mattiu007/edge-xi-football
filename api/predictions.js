@@ -2,14 +2,14 @@ import { neon } from '@neondatabase/serverless';
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET') return res.status(405).json({ ok: false, error: 'GET required' });
-  const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
+  const connection = process.env.EDGE_XI_BASKETBALL_POSTGRES_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
   const limit = Math.min(100, Math.max(1, Number.parseInt(req.query?.limit || '50', 10) || 50));
   try {
     const sql = neon(connection);
     const rows = await sql`
-      SELECT p.id, p.selection_key, p.line, p.probability, p.decimal_odds,
-        p.implied_probability, p.estimated_edge, p.classification, p.status,
+      SELECT p.id, p.selection_key, p.line, p.probability,
+        p.classification, p.status,
         p.generated_at, p.published_at, m.market_code, m.name AS market_name,
         f.scheduled_at, f.status AS fixture_status,
         h.name AS home_team, a.name AS away_team, c.name AS competition,

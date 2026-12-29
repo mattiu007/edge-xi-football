@@ -2,31 +2,402 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090f1d"><meta name="description" content="Edge XI sports intelligence, match analysis and transparent prediction performance."><title>Edge XI | Sports Intelligence</title>
 <style>
 :root{color-scheme:dark;--bg:#080e19;--panel:#101a2b;--panel2:#142139;--line:#263650;--muted:#91a2bb;--text:#edf3ff;--blue:#83aaff;--green:#54d6a5;--amber:#f3bd66;--red:#ff8181}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -20%,#1b3154 0,transparent 42%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif}.shell{max-width:1240px;margin:auto;padding:24px 22px 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:4px 0 22px;border-bottom:1px solid var(--line)}.brand{font-size:21px;font-weight:850;letter-spacing:.09em}.brand span{color:var(--blue)}.topright{display:flex;align-items:center;gap:10px}.pill{font-size:11px;color:var(--green);border:1px solid #286c5b;padding:5px 9px;border-radius:30px}.time{font-size:11px;color:var(--muted)}.intro{padding:28px 0 22px}.eyebrow{color:var(--blue);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.18em}.intro h1{font-size:clamp(30px,5vw,45px);line-height:1.1;letter-spacing:-.04em;margin:9px 0}.intro p{color:var(--muted);max-width:700px;margin:0}.nav{display:flex;gap:7px;overflow:auto;padding:4px 0 18px}.nav button,.filter{border:1px solid var(--line);background:#111c2e;color:var(--muted);padding:9px 13px;border-radius:9px;white-space:nowrap;cursor:pointer}.nav button.active{background:#1c3152;color:#fff;border-color:#587fc1}.nav button:focus-visible,.filter:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.metric,.panel{background:linear-gradient(145deg,#142139,#0f1929);border:1px solid var(--line);border-radius:13px;padding:16px}.metric label{font-size:11px;color:var(--muted)}.metric strong{display:block;font-size:28px;line-height:1.2;margin-top:7px;font-variant-numeric:tabular-nums}.metric small{display:block;color:#7387a4;font-size:10px;margin-top:5px}.columns{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;margin-top:12px}.panel{margin-top:12px;min-width:0}.columns .panel{margin-top:0}.panelhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.panel h2{font-size:14px;margin:0}.sub{font-size:11px;color:var(--muted)}.list{display:flex;flex-direction:column}.item{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #23334b}.item:first-child{border-top:0}.item b{font-size:12px}.item .meta{font-size:10px;color:var(--muted);margin-top:3px}.right{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.score{font-weight:750;font-size:13px}.tag{display:inline-block;border:1px solid #344965;border-radius:20px;padding:2px 7px;color:#b6c6dc;font-size:9px;margin-top:4px}.muted{color:var(--muted)}.empty{color:var(--muted);padding:18px 0;font-size:12px}.marketlist{display:grid;grid-template-columns:1fr 1fr;gap:8px}.market{background:#0c1524;border:1px solid #263650;padding:11px;border-radius:9px;font-size:11px}.market strong{display:block;color:#dce8ff;font-size:12px;margin-bottom:2px}.notice{color:#8396b1;font-size:10px;margin-top:18px}.hidden{display:none!important}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filter{font-size:11px;padding:7px 10px}.filter.selected{color:#fff;border-color:#6389c9}.tablewrap{overflow-x:auto}.data-table{width:100%;border-collapse:collapse;min-width:620px;font-size:11px}.data-table th{text-align:left;color:#8194b0;font-weight:600;padding:10px;border-bottom:1px solid var(--line)}.data-table td{padding:11px 10px;border-bottom:1px solid #1f2e45}.data-table tr:last-child td{border-bottom:0}.status-ok{color:var(--green)}.status-warn{color:var(--amber)}.status-bad{color:var(--red)}.section-title{font-size:18px;margin:4px 0 5px}.section-copy{color:var(--muted);font-size:12px;margin:0 0 16px}.footer{margin-top:25px;padding-top:14px;border-top:1px solid var(--line);font-size:10px;color:#71839e}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}.shell{padding:17px 13px 35px}.top{padding-bottom:16px}.time{display:none}}@media(max-width:390px){.metric{padding:12px}.metric strong{font-size:23px}.marketlist{grid-template-columns:1fr}}
-</style></head><body><main class="shell">
+.analysis-match{width:100%;text-align:left;color:var(--text);background:transparent;border:0;border-bottom:1px solid #23334b;padding:12px 8px;cursor:pointer;border-radius:7px}.analysis-match:hover,.analysis-match.selected{background:#1a2a43}.analysis-match:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.analysis-match .meta{font-size:10px;color:var(--muted);margin-top:3px}.analysis-match .match-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.analysis-match .match-score{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.analysis-facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.analysis-fact{background:#0c1524;border:1px solid #263650;border-radius:9px;padding:10px}.analysis-fact label{display:block;color:var(--muted);font-size:10px}.analysis-fact b{display:block;margin-top:4px;font-size:12px}.analysis-empty{font-size:11px;color:var(--muted);padding:12px 0}.market-group{background:#0c1524;border:1px solid #263650;border-radius:10px;padding:12px;margin-top:8px}.market-group summary,.panel details summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none}.market-group summary::-webkit-details-marker,.panel summary::-webkit-details-marker{display:none}.market-group summary:after,.panel details summary:after{content:"+";color:var(--blue);font-size:18px;font-weight:700}.market-group[open] summary:after,.panel details[open] summary:after{content:"−"}.market-group .marketlist{margin-top:10px}.panel>summary{cursor:pointer;list-style:none}.panel>summary::-webkit-details-marker{display:none}.panel[open]>summary{margin-bottom:14px}.panel>summary:after{float:right;content:"+";color:var(--blue);font-size:18px}.panel[open]>summary:after{content:"−"}</style></head><body><main class="shell">
 <header class="top"><div class="brand">EDGE <span>XI</span></div><div class="topright"><span class="time" id="clock"></span><span class="pill" id="connection">● CONNECTING</span></div></header>
-<section class="intro"><div class="eyebrow">Sports intelligence platform</div><h1>Read the game.<br>Respect the evidence.</h1><p>Match analysis, probability-led recommendations and transparent historical performance. Edge XI does not access bookmaker accounts or place bets.</p></section>
-<nav class="nav" aria-label="Main navigation"><button class="active" data-page="overview">Overview</button><button data-page="fixtures">Fixtures</button><button data-page="predictions">Predictions</button><button data-page="performance">Performance</button><button data-page="data">Data health</button><button data-page="basketball">Basketball</button></nav>
+<section class="intro"><div class="eyebrow">Sports intelligence platform</div><h1>Read the game.<br>Respect the evidence.</h1><p>Match analysis, probability-led recommendations and transparent historical performance.</p></section>
+<nav class="nav" aria-label="Main navigation"><button class="active" data-page="overview">Overview</button><button data-page="fixtures">Fixtures</button><button data-page="analysis">Analysis</button><button data-page="predictions">Predictions</button><button data-page="performance">Performance</button><button data-page="data">Data health</button><button data-page="coverage">Data coverage</button><button data-page="football">Football analytics</button><button data-page="basketball">Basketball analytics</button></nav>
 <section id="page-overview">
 <div class="grid" id="metrics"><div class="metric"><label>Competitions</label><strong>—</strong><small>Catalogue records</small></div><div class="metric"><label>Teams</label><strong>—</strong><small>Tracked teams</small></div><div class="metric"><label>Fixtures</label><strong>—</strong><small>Ingested matches</small></div><div class="metric"><label>Published predictions</label><strong>—</strong><small>Visible recommendations</small></div></div>
 <div class="columns"><section class="panel"><div class="panelhead"><h2>Latest fixtures</h2><span class="sub">Recently ingested</span></div><div class="list" id="recent"><div class="empty">Loading fixture data…</div></div></section><section class="panel"><div class="panelhead"><h2>Football markets</h2><span class="sub">Core model scope</span></div><div class="marketlist"><div class="market"><strong>Home team O0.5</strong>Home side scores 1+</div><div class="market"><strong>Away team O0.5</strong>Away side scores 1+</div><div class="market"><strong>Total goals O1.5</strong>Match total 2+</div><div class="market"><strong>BTTS Yes</strong>Both teams score</div></div><p class="notice">Probabilities will appear only after valid pre-match data, model validation and publication checks.</p></section></div>
 </section>
 <section id="page-fixtures" class="hidden"><h2 class="section-title">Fixtures</h2><p class="section-copy">Browse ingested football and basketball fixtures. Scores are shown only when recorded in the data source.</p><div class="toolbar"><button class="filter selected" data-status="">All statuses</button><button class="filter" data-status="scheduled">Scheduled</button><button class="filter" data-status="live">Live</button><button class="filter" data-status="finished">Finished</button></div><div class="panel"><div class="list" id="fixture-list"><div class="empty">Select Fixtures to load records.</div></div></div></section>
-<section id="page-predictions" class="hidden"><h2 class="section-title">Published predictions</h2><p class="section-copy">Only records with a publication timestamp are shown. No predictions are fabricated to fill an empty screen.</p><div class="panel"><div class="tablewrap"><table class="data-table"><thead><tr><th>Fixture</th><th>Market</th><th>Probability</th><th>Odds</th><th>Edge</th><th>Model</th></tr></thead><tbody id="prediction-list"><tr><td colspan="6" class="muted">Select Predictions to load records.</td></tr></tbody></table></div></div></section>
-<section id="page-performance" class="hidden"><h2 class="section-title">Model performance</h2><p class="section-copy">Settled results only. Returns remain blank until verified settlement records exist.</p><div class="grid" id="performance-metrics"><div class="metric"><label>Settled</label><strong>—</strong></div><div class="metric"><label>Wins</label><strong>—</strong></div><div class="metric"><label>Losses</label><strong>—</strong></div><div class="metric"><label>Net units</label><strong>—</strong></div></div><div class="panel"><h2>By market</h2><div id="market-performance" class="empty">No settled performance loaded.</div></div><div class="panel"><h2>Recent settlements</h2><div id="settlement-list" class="empty">No settled results loaded.</div></div></section>
-<section id="page-data" class="hidden"><h2 class="section-title">Data health</h2><p class="section-copy">Read-only database and ingestion status. Catalogue counts are not the same as fixture coverage.</p><div class="grid" id="data-metrics"></div><div class="panel"><h2>Fixture status distribution</h2><div id="status-breakdown" class="list empty">Loading…</div></div><div class="panel"><h2>Provider sync activity</h2><div id="sync-list" class="list empty">Loading…</div></div></section>
-<section id="page-basketball" class="hidden"><h2 class="section-title">Basketball</h2><p class="section-copy">Basketball has its own data pipeline and model lifecycle. It will not borrow football features or probabilities.</p><div class="panel"><div class="empty">Basketball pipeline is not yet populated. Planned markets cover team and combined totals for half-time and individual quarters. No basketball predictions are being displayed until its fixture, period-score and odds data are validated.</div></div></section>
-<footer class="footer">EDGE XI · Read-only application preview · No automatic betting · Data quality before prediction volume</footer>
+<section id="page-analysis" class="hidden">
+<h2 class="section-title">Analysis workspace</h2>
+<p class="section-copy">Select an ingested fixture to inspect its recorded match facts and configured prediction markets. No scores or probabilities are invented.</p>
+<div class="toolbar">
+<select id="analysis-sport" class="filter" aria-label="Sport"><option value="">All sports</option><option value="football">Football</option><option value="basketball">Basketball</option></select>
+<select id="analysis-status" class="filter" aria-label="Fixture status"><option value="">All statuses</option><option value="scheduled">Scheduled</option><option value="live">Live</option><option value="finished">Finished</option></select>
+<input id="analysis-search" class="filter" type="search" placeholder="Search team or competition" aria-label="Search team or competition" style="min-width:190px;flex:1">
+<button id="analysis-refresh" class="filter" type="button">Refresh fixtures</button>
+</div>
+<div class="columns">
+<section class="panel" style="margin-top:0">
+<div class="panelhead"><h2>Fixture explorer</h2><span class="sub" id="analysis-count">Loading</span></div>
+<div class="list" id="analysis-fixtures"><div class="empty">Loading fixtures…</div></div>
+</section>
+<section class="panel" style="margin-top:0" id="analysis-detail">
+<div class="panelhead"><h2>Match overview</h2><span class="sub">Select a fixture</span></div>
+<div class="empty">Choose a fixture from the list to inspect its recorded details.</div>
+</section>
+</div>
+<section class="panel">
+<div class="panelhead"><h2>Configured markets</h2><span class="sub" id="analysis-market-sport">Choose a fixture</span></div>
+<div class="marketlist" id="analysis-markets"><div class="empty">Market definitions will appear when a fixture is selected.</div></div>
+<p class="notice">This is the market catalogue, not a match-specific prediction feed. Probabilities appear only after historical validation and model-governance checks.</p>
+</section>
+</section>
+<section id="page-predictions" class="hidden"><h2 class="section-title">Published predictions</h2><p class="section-copy">Only records with a publication timestamp are shown. No predictions are fabricated to fill an empty screen.</p><div class="panel"><div class="tablewrap"><table class="data-table"><thead><tr><th>Fixture</th><th>Market</th><th>Probability</th><th>Model</th></tr></thead><tbody id="prediction-list"><tr><td colspan="4" class="muted">Select Predictions to load records.</td></tr></tbody></table></div></div></section>
+<section id="page-performance" class="hidden"><h2 class="section-title">Prediction performance</h2><p class="section-copy">Track correct and incorrect predictions against actual match results. Accuracy is calculated from settled prediction outcomes.</p><details class="panel"><summary><b>Model governance</b><span class="sub">Registry approval and publication controls</span></summary><div class="grid" id="model-governance-metrics" style="margin-top:12px"><div class="empty">Loading registry assessment…</div></div><div class="list" id="model-governance-list" style="margin-top:12px"><div class="empty">Loading model versions…</div></div><p class="notice">An active database flag alone never authorizes publication. Every model must pass chronological evaluation, probability calibration, baseline comparison and leakage checks.</p></details><div class="grid" id="performance-metrics"><div class="metric"><label>Settled</label><strong>—</strong></div><div class="metric"><label>Wins</label><strong>—</strong></div><div class="metric"><label>Losses</label><strong>—</strong></div><div class="metric"><label>Accuracy</label><strong>—</strong></div></div><div class="panel"><h2>By market</h2><div id="market-performance" class="empty">No settled performance loaded.</div></div><div class="panel"><h2>Recent settlements</h2><div id="settlement-list" class="empty">No settled results loaded.</div></div></section>
+<section id="page-data" class="hidden"><h2 class="section-title">Data health</h2><p class="section-copy">Read-only database and ingestion status. Catalogue counts are not the same as fixture coverage.</p><div class="grid" id="data-metrics"></div><div class="panel"><h2>Fixture status distribution</h2><div id="status-breakdown" class="list empty">Loading…</div></div><div class="panel"><h2>Provider sync activity</h2><div id="sync-list" class="list empty">Loading…</div></div><details class="panel" id="hf-import-tools">
+<summary><b>Football historical import · Hugging Face</b><span class="sub">Preview-only · read-only dry run</span></summary>
+<p class="notice">The historical source was fully audited. Import runs only against the Preview database, in resumable 5,000-row batches. It uses no SportAPI quota. The ingest token is sent over HTTPS in the request body and is not saved in the browser.</p>
+<div class="formrow" style="display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0">
+<button class="filter" id="hf-import-preview" type="button">Run read-only preview</button>
+</div>
+<div class="formrow" style="display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0">
+<input id="hf-import-token" type="password" autocomplete="off" placeholder="Preview ingest token" aria-label="Preview ingest token" style="min-width:220px;flex:1">
+<button class="filter" id="hf-import-run" type="button">Start / continue import</button>
+<button class="filter" id="hf-import-stop" type="button" disabled>Pause</button>
+</div>
+<div id="hf-import-result" class="empty" aria-live="polite">Run the read-only preview or enter the Preview ingest token to start the authorized import.</div>
+</details>
+</section>
+<section id="page-coverage" class="hidden"><h2 class="section-title">Data coverage</h2><p class="section-copy">Historical data in Edge XI is tracked separately from competitions available through the live provider. A listed competition is not automatically model-ready.</p><div class="grid" id="coverage-metrics"><div class="metric"><label>Competitions</label><strong>—</strong></div><div class="metric"><label>Competitions with fixtures</label><strong>—</strong></div><div class="metric"><label>Fixtures</label><strong>—</strong></div><div class="metric"><label>Coverage ratio</label><strong>—</strong></div></div><div class="panel"><div class="panelhead"><h2>Historical coverage by sport, provider and season</h2><span class="sub" id="coverage-updated">Live database query</span></div><div class="tablewrap"><table class="data-table"><thead><tr><th>Sport</th><th>Provider</th><th>Season</th><th>Competitions</th><th>With fixtures</th><th>Fixtures</th><th>First fixture</th><th>Latest fixture</th></tr></thead><tbody id="coverage-list"><tr><td colspan="8" class="muted">Select Data coverage to load.</td></tr></tbody></table></div></div><div class="panel"><h2>Fixture statuses by provider</h2><div class="list" id="coverage-statuses"><div class="empty">Select Data coverage to load.</div></div></div><details class="panel"><summary><b>Full SportAPI football catalogue</b><span class="sub" id="sportapi-catalogue-meta">Load 148 provider competitions</span></summary><p class="notice">This is the provider catalogue, not the number of competitions with imported Edge XI history. It includes domestic leagues, cups, continental competitions, international tournaments and women’s competitions where listed.</p><div class="grid" id="sportapi-catalogue-metrics"><div class="metric"><label>Competitions</label><strong>—</strong></div><div class="metric"><label>Countries / regions</label><strong>—</strong></div><div class="metric"><label>With fixture data</label><strong>—</strong></div><div class="metric"><label>With standings</label><strong>—</strong></div></div><div class="toolbar"><input class="filter" id="sportapi-catalogue-search" type="search" placeholder="Search competition or country" aria-label="Search football competitions"></div><div class="tablewrap"><table class="data-table"><thead><tr><th>Country / region</th><th>Competition</th><th>Type</th><th>Provider fixtures</th><th>Teams</th><th>Standings</th><th>Fixtures feed</th></tr></thead><tbody id="sportapi-catalogue-list"><tr><td colspan="7" class="muted">Catalogue will load when this page is opened.</td></tr></tbody></table></div></details></section><section id="page-football" class="hidden">
+<h2 class="section-title">Football analytics</h2>
+<p class="section-copy">A transparent, chronological baseline built from completed football history. Includes total-goals and separate home/away team-goals overs. Forecasts remain in research until probability calibration and model-governance gates are passed.</p>
+<div class="grid" id="football-model-metrics">
+<div class="metric"><label>Finished fixtures</label><strong>—</strong></div><div class="metric"><label>Eligible history</label><strong>—</strong></div><div class="metric"><label>Competitions</label><strong>—</strong></div><div class="metric"><label>Holdout fixtures</label><strong>—</strong></div>
+</div>
+<div class="panel">
+<div class="panelhead"><h2>Football Poisson baseline</h2><span class="sub" id="football-model-status">Research · not publishable</span></div>
+<p class="notice" id="football-model-note">Loading read-only chronological evaluation…</p>
+</div>
+<details class="panel" open><summary><b>Chronological backtest</b><span class="sub">Last 20% of eligible fixtures held out</span></summary>
+<div class="tablewrap"><table class="data-table"><thead><tr><th>Target</th><th>Tested</th><th>Model result</th><th>Baseline</th><th>Difference</th></tr></thead><tbody id="football-backtest-rows"><tr><td colspan="5" class="muted">Loading evaluation…</td></tr></tbody></table></div>
+</details>
+<details class="panel"><summary><b>Competition breakdown</b><span class="sub">Out-of-sample results by competition</span></summary>
+<div class="tablewrap"><table class="data-table"><thead><tr><th>Competition</th><th>Fixtures</th><th>1X2 accuracy</th><th>1X2 Brier</th><th>Goal MAE</th></tr></thead><tbody id="football-competition-rows"><tr><td colspan="5" class="muted">Loading competition results…</td></tr></tbody></table></div>
+</details>
+<details class="panel"><summary><b>Probability reliability</b><span class="sub">Holdout calibration diagnostics</span></summary>
+<p class="notice">Expected calibration error compares predicted probabilities with observed frequencies. Lower is better. The largest-bin gap can be noisy when a bin has few fixtures.</p>
+<div class="tablewrap"><table class="data-table"><thead><tr><th>Market</th><th>Samples</th><th>Expected calibration error</th><th>Largest bin gap</th></tr></thead><tbody id="football-calibration-rows"><tr><td colspan="4" class="muted">Loading calibration diagnostics…</td></tr></tbody></table></div>
+</details>
+<p class="notice">No predictions are saved or published. No SportAPI calls are made. Forecast quality is evaluated against actual match results.</p>
+</section>
+<section id="page-basketball" class="hidden">
+<h2 class="section-title">Basketball analytics</h2>
+<p class="section-copy">A clear snapshot of basketball data, scoring and market coverage. Open a section only when you need the detail.</p><p class="notice"><a href="/api/historical-import-design-audit-admin" target="_blank" rel="noopener">Open secure basketball history import controls</a> · Preview database only</p>
+<div class="grid" id="basketball-metrics">
+<div class="metric"><label>Competitions</label><strong>—</strong></div><div class="metric"><label>Teams</label><strong>—</strong></div><div class="metric"><label>Fixtures</label><strong>—</strong></div><div class="metric"><label>Published predictions</label><strong>—</strong></div>
+</div>
+<div class="panel">
+<div class="panelhead"><h2>Basketball markets</h2><span class="sub">8 groups · 23 selections</span></div>
+<p class="sub">Full-game moneyline, plus Home, Away and Combined points overs by period.</p>
+<div id="basketball-markets"><div class="empty">Loading market configuration…</div></div>
+<p class="notice">Markets are configured, not yet validated for publishing. Performance appears only after real predictions are settled.</p>
+</div>
+<details class="panel"><summary><b>Model data readiness</b><span class="sub">Training dataset quality</span></summary>
+<div class="grid" id="basketball-readiness" style="margin-top:12px"><div class="empty">Loading dataset audit…</div></div>
+<p class="notice" id="basketball-readiness-note">Read-only preparation. No model is trained and no predictions are published from this dataset yet.</p>
+</details>
+<details class="panel"><summary><b>Historical data readiness</b><span class="sub">Competition-by-competition diagnostics</span></summary>
+<p class="notice" id="basketball-diagnostics-note">Loading read-only readiness diagnostics…</p>
+<div class="grid" id="basketball-diagnostics-metrics" style="margin-top:12px"><div class="empty">Loading…</div></div>
+<div style="margin-top:14px"><div class="panelhead"><h2>Historical coverage</h2><span class="sub">By competition and season</span></div>
+<div class="tablewrap"><table class="data-table"><thead><tr><th>Competition</th><th>Season</th><th>Finished</th><th>Complete Q1-Q4</th><th>Model-ready</th><th>Missing quarters</th><th>Missing history</th></tr></thead><tbody id="basketball-diagnostics-coverage"><tr><td colspan="7" class="muted">Loading coverage…</td></tr></tbody></table></div></div>
+<details class="market-group"><summary><b>Market configuration</b><span class="sub" id="basketball-diagnostics-market-count">Loading…</span></summary>
+<div class="tablewrap"><table class="data-table"><thead><tr><th>Market</th><th>Period</th><th>Selection</th><th>Active selections</th><th>Configured points lines</th></tr></thead><tbody id="basketball-diagnostics-markets"><tr><td colspan="5" class="muted">Loading market configuration…</td></tr></tbody></table></div></details>
+
+</details>
+<details class="panel"><summary><b>Historical backtest</b><span class="sub">Chronological out-of-sample results</span></summary>
+<p class="notice" id="basketball-backtest-note">Waiting for the historical dataset audit.</p>
+<div class="tablewrap"><table class="data-table"><thead><tr><th>Market target</th><th>Tested</th><th>Model metric</th><th>Baseline</th><th>Comparison</th></tr></thead><tbody id="basketball-backtest-rows"><tr><td colspan="5" class="muted">Backtest results will appear here.</td></tr></tbody></table></div>
+
+<details class="market-group"><summary><b>Model governance gates</b><span class="sub">Evidence required before approval</span></summary><div class="list" id="basketball-governance-gates"><div class="empty">Waiting for backtest evidence.</div></div><p class="notice" id="basketball-governance-note">No model is activated or published by this evaluation.</p></details>
+</details>
+<details class="panel"><summary><b>Scoring by period</b><span class="sub"> Imported score averages and completed periods</span></summary>
+<div class="grid" id="basketball-data-metrics" style="margin-top:12px"></div>
+<div class="tablewrap"><table class="data-table"><thead><tr><th>Period</th><th>Records</th><th>Completed</th><th>Avg home</th><th>Avg away</th><th>Avg combined</th></tr></thead><tbody id="basketball-periods"><tr><td colspan="6" class="muted">Loading period statistics…</td></tr></tbody></table></div>
+</details>
+<details class="panel"><summary><b>Competition coverage</b><span class="sub"> League and season breakdown</span></summary>
+<div class="tablewrap"><table class="data-table"><thead><tr><th>Competition</th><th>Season</th><th>Fixtures</th><th>Finished</th><th>With periods</th></tr></thead><tbody id="basketball-competitions"><tr><td colspan="5" class="muted">Loading competitions…</td></tr></tbody></table></div>
+</details>
+<details class="panel"><summary><b>Team scoring leaders</b><span class="sub"> Average points per completed quarter</span></summary>
+<div class="tablewrap"><table class="data-table"><thead><tr><th>Team</th><th>Games</th><th>Avg for</th><th>Avg against</th><th>Avg total</th></tr></thead><tbody id="basketball-teams"><tr><td colspan="5" class="muted">Loading team averages…</td></tr></tbody></table></div>
+</details>
+<details class="panel"><summary><b>Recent basketball fixtures</b><span class="sub"> Latest imported games</span></summary>
+<div class="list" id="basketball-fixtures"><div class="empty">Loading basketball fixtures…</div></div>
+</details>
+</section><footer class="footer">EDGE XI · Read-only application preview · No automatic betting · Data quality before prediction volume</footer>
 </main>
 <script>
-const $=s=>document.querySelector(s);const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const num=v=>Number(v||0).toLocaleString();let overview=null;
+const $=s=>document.querySelector(s);const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const num=v=>Number(v||0).toLocaleString();let overview=null;let sportApiCatalogue=null;let sportApiCatalogueLoading=null;
 function fixtureRow(f){const date=f.scheduled_at?new Date(f.scheduled_at).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'Date unavailable';return `<div class="item"><div><b>${esc(f.home_team||'TBD')} vs ${esc(f.away_team||'TBD')}</b><div class="meta">${esc(f.competition||'Competition')} · ${esc(f.country||'')} · ${date}</div></div><div class="right"><div class="score">${f.home_score??'–'} : ${f.away_score??'–'}</div><span class="tag">${esc(f.status||'unknown')}</span></div></div>`}
-function showPage(name){document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.toggle('hidden',x.id!==`page-${name}`));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===name));if(name==='fixtures')loadFixtures();if(name==='predictions')loadPredictions();if(name==='performance')loadPerformance()}
+function showPage(name){document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.toggle('hidden',x.id!==`page-${name}`));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===name));if(name==='fixtures')loadFixtures();if(name==='analysis')loadAnalysis();if(name==='predictions')loadPredictions();if(name==='performance')loadPerformance();if(name==='coverage'){loadCoverage();loadSportApiCatalogue()}if(name==='football')loadFootballAnalytics();if(name==='basketball'){loadBasketball();loadBasketballReadiness()}}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 async function get(path){const r=await fetch(path,{headers:{accept:'application/json'}});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Request failed');return d}
-async function loadOverview(){try{overview=await get('/api/overview');$('#connection').textContent='● DATABASE CONNECTED';$('#connection').className='pill';const s=overview.stats;$('#metrics').innerHTML=[['Competitions',s.competitions,'Catalogue records'],['Teams',s.teams,'Tracked teams'],['Fixtures',s.fixtures,'Ingested matches'],['Published predictions',s.published_predictions,'Visible recommendations']].map(([l,v,h])=>`<div class="metric"><label>${l}</label><strong>${num(v)}</strong><small>${h}</small></div>`).join('');$('#recent').innerHTML=overview.recent_fixtures.length?overview.recent_fixtures.map(fixtureRow).join(''):'<div class="empty">No fixtures have been ingested yet.</div>';$('#data-metrics').innerHTML=[['Sports',s.sports],['Odds snapshots',s.odds_snapshots],['Model versions',s.model_versions],['Settled predictions',s.settled_predictions]].map(([l,v])=>`<div class="metric"><label>${l}</label><strong>${num(v)}</strong></div>`).join('');$('#status-breakdown').innerHTML=overview.fixture_status.length?overview.fixture_status.map(x=>`<div class="item"><b>${esc(x.status)}</b><span>${num(x.count)}</span></div>`).join(''):'No fixture statuses recorded.';$('#sync-list').innerHTML=overview.sync.length?overview.sync.map(x=>`<div class="item"><div><b>${esc(x.provider)} · ${esc(x.resource)}</b><div class="meta">Last success: ${x.last_success_at?new Date(x.last_success_at).toLocaleString():'Not recorded'}</div></div><span class="tag">${esc(x.status)}</span></div>`).join(''):'No provider sync records.'}catch(e){$('#connection').textContent='● DATABASE OFFLINE';$('#connection').className='pill status-bad';$('#recent').innerHTML='<div class="empty">Database connection is not ready. No sample data is being substituted.</div>';$('#metrics').innerHTML='<div class="metric"><label>Data layer</label><strong>Offline</strong><small>Check Preview database configuration</small></div>'}}
+let analysisFixtures=[];let analysisSelectedId=null;
+function analysisFiltered(){
+ const sport=$('#analysis-sport').value,status=$('#analysis-status').value,q=$('#analysis-search').value.trim().toLowerCase();
+ return analysisFixtures.filter(f=>(!sport||f.sport===sport)&&(!status||f.status===status)&&(!q||[f.home_team,f.away_team,f.competition,f.country].some(v=>String(v||'').toLowerCase().includes(q))));
+}
+function renderAnalysis(){
+ const rows=analysisFiltered(),el=$('#analysis-fixtures');
+ $('#analysis-count').textContent=rows.length+' of '+analysisFixtures.length+' loaded';
+ if(!rows.length){el.innerHTML='<div class="empty">No fixtures match these filters.</div>';$('#analysis-detail').innerHTML='<div class="panelhead"><h2>Match overview</h2><span class="sub">No selection</span></div><div class="empty">Adjust the filters or refresh the fixture list.</div>';$('#analysis-markets').innerHTML='<div class="empty">Select a fixture to view its sport markets.</div>';$('#analysis-market-sport').textContent='No fixture selected';return}
+ if(!rows.some(f=>String(f.id)===String(analysisSelectedId)))analysisSelectedId=rows[0].id;
+ el.innerHTML=rows.map(f=>{const active=String(f.id)===String(analysisSelectedId);const date=f.scheduled_at?new Date(f.scheduled_at).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'Date unavailable';const score=f.home_score!=null&&f.away_score!=null?f.home_score+' : '+f.away_score:'—';return '<button type="button" class="analysis-match '+(active?'selected':'')+'" data-analysis-id="'+esc(f.id)+'"><span class="match-top"><b>'+esc(f.home_team||'TBD')+' vs '+esc(f.away_team||'TBD')+'</b><span class="match-score">'+esc(score)+'</span></span><span class="meta">'+esc(f.competition||'Competition')+' · '+esc(f.sport||'sport')+' · '+esc(date)+'</span><span class="tag">'+esc(f.status||'unknown')+'</span></button>'}).join('');
+ el.querySelectorAll('[data-analysis-id]').forEach(b=>b.addEventListener('click',()=>{analysisSelectedId=b.dataset.analysisId;renderAnalysis()}));
+ const f=rows.find(x=>String(x.id)===String(analysisSelectedId));if(!f)return;
+ const date=f.scheduled_at?new Date(f.scheduled_at).toLocaleString([], {weekday:'short',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'Not recorded';
+ const hasScore=f.home_score!=null&&f.away_score!=null;
+ $('#analysis-detail').innerHTML='<div class="panelhead"><h2>Match overview</h2><span class="tag">'+esc(f.status||'unknown')+'</span></div><div class="eyebrow">'+esc(f.sport||'Sport')+' · '+esc(f.competition||'Competition')+'</div><h2 style="font-size:19px;line-height:1.3;margin:9px 0">'+esc(f.home_team||'TBD')+' <span class="muted">vs</span> '+esc(f.away_team||'TBD')+'</h2><div style="font-size:30px;font-weight:850;letter-spacing:.02em;margin:8px 0 14px">'+(hasScore?esc(f.home_score)+' <span class="muted">:</span> '+esc(f.away_score):'<span class="muted">Score not recorded</span>')+'</div><div class="analysis-facts"><div class="analysis-fact"><label>Kick-off / start</label><b>'+esc(date)+'</b></div><div class="analysis-fact"><label>Competition country</label><b>'+esc(f.country||'Not recorded')+'</b></div><div class="analysis-fact"><label>Data provider</label><b>'+esc(f.provider||'Not recorded')+'</b></div><div class="analysis-fact"><label>Fixture ID</label><b style="overflow-wrap:anywhere">'+esc(f.id)+'</b></div></div><div id="analysis-evidence" style="margin-top:14px"><div class="analysis-empty">Loading verified historical form and period scores…</div></div><div class="analysis-empty">Evidence boundary: this view uses the fixture record currently available. It does not infer team form, injuries, lineups, live events or unsupported match context.</div>';
+ renderAnalysisMarkets(f.sport);
+ loadFixtureDeepAnalysis(f.id);
+}
+async function loadFixtureDeepAnalysis(fixtureId){
+ const box=$('#analysis-evidence');
+ if(!box)return;
+ box.innerHTML='<div class="analysis-empty">Loading verified historical form and period scores…</div>';
+ try{
+  const d=await get('/api/fixtures?fixture_id='+encodeURIComponent(fixtureId));
+  const form=d.form||{},periods=d.periods||[];
+  const renderForm=(label,rows)=>{
+   const wins=rows.filter(x=>x.result==='W').length,draws=rows.filter(x=>x.result==='D').length,losses=rows.filter(x=>x.result==='L').length;
+   return '<div class="market-group"><div class="panelhead"><b>'+label+'</b><span class="sub">'+rows.length+' earlier games · '+wins+'W '+draws+'D '+losses+'L</span></div>'+
+    (rows.length?rows.map(x=>'<div class="item"><div><b>'+esc(x.opponent||'Opponent')+'</b><div class="meta">'+(x.scheduled_at?new Date(x.scheduled_at).toLocaleDateString():'Date unavailable')+' · '+esc(x.result)+'</div></div><div class="right"><b>'+esc(x.points_for)+' : '+esc(x.points_against)+'</b><div class="meta">'+(x.side==='home'?'Home':'Away')+'</div></div></div>').join(''):'<div class="analysis-empty">No earlier completed games available in this provider dataset.</div>')+'</div>';
+  };
+  const periodName=p=>p.period_type==='quarter'?'Q'+p.period_number:p.period_type==='half'?(Number(p.period_number)===1?'First half':'Second half'):p.period_type+' '+p.period_number;
+  const periodHtml=periods.length?'<div class="market-group"><div class="panelhead"><b>Recorded period scores</b><span class="sub">'+periods.length+' records</span></div><div class="tablewrap"><table class="data-table"><thead><tr><th>Period</th><th>Home</th><th>Away</th><th>Status</th></tr></thead><tbody>'+periods.map(p=>'<tr><td><b>'+esc(periodName(p))+'</b></td><td>'+esc(p.home_score??'—')+'</td><td>'+esc(p.away_score??'—')+'</td><td>'+(p.is_final?'<span class="status-ok">Final</span>':'<span class="status-warn">Not final</span>')+'</td></tr>').join('')+'</tbody></table></div></div>':'<div class="market-group"><b>Recorded period scores</b><div class="analysis-empty">No period-level score records are available for this fixture.</div></div>';
+  box.innerHTML='<div class="panelhead"><h2>Recent team form</h2><span class="sub">Earlier completed matches only</span></div><div class="columns" style="margin-top:0"><div>'+renderForm(esc(d.fixture.home_team),form.home||[])+'</div><div>'+renderForm(esc(d.fixture.away_team),form.away||[])+'</div></div>'+periodHtml+'<p class="notice">Form uses up to five strictly earlier completed SportAPI fixtures per team. The selected fixture and later matches are excluded.</p>';
+ }catch(e){box.innerHTML='<div class="analysis-empty">Historical form could not be loaded. The original fixture record remains available.</div>'}
+}
+function renderAnalysisMarkets(sport){
+ const markets=(overview?.markets||[]).filter(m=>m.sport===sport&&m.is_active);
+ $('#analysis-market-sport').textContent=sport? sport.charAt(0).toUpperCase()+sport.slice(1)+' catalogue':'No sport selected';
+ if(!markets.length){$('#analysis-markets').innerHTML='<div class="empty">No active markets are configured for this sport.</div>';return}
+ const order={first_half:0,second_half:1,q1:2,q2:3,q3:4,q4:5,full_game:6};
+ markets.sort((a,b)=>(a.market_code==='moneyline'?-1:b.market_code==='moneyline'?1:(order[a.period_scope]??8)-(order[b.period_scope]??8))||String(a.selection_scope).localeCompare(String(b.selection_scope)));
+ $('#analysis-markets').innerHTML=markets.map(m=>{const period={first_half:'First half',second_half:'Second half',q1:'Q1',q2:'Q2',q3:'Q3',q4:'Q4',full_game:'Full game'}[m.period_scope]||'Full game';const selection={home:'Home',away:'Away',combined:'Combined'}[m.selection_scope]||m.selection_scope||'';const label=m.market_code==='moneyline'?(m.selection_scope==='home'?'Home win':'Away win'):m.market_code==='points_over'?selection+' points over':m.market_code==='btts'?'Both teams to score':m.market_code==='team_total_over'?selection+' team total over':m.name;return '<div class="market"><strong>'+esc(label)+'</strong><span class="meta">'+esc(period)+' · '+esc(m.name||m.market_code)+'</span></div>'}).join('');
+}
+async function loadAnalysis(){
+ $('#analysis-fixtures').innerHTML='<div class="empty">Loading fixtures…</div>';
+ try{const d=await get('/api/fixtures?limit=100');analysisFixtures=d.fixtures||[];if(!overview)await loadOverview();renderAnalysis()}
+ catch(e){$('#analysis-count').textContent='Unavailable';$('#analysis-fixtures').innerHTML='<div class="empty">Fixture records could not be loaded. No sample fixtures are substituted.</div>'}
+}
+['analysis-sport','analysis-status','analysis-search'].forEach(id=>$('#'+id).addEventListener(id==='analysis-search'?'input':'change',renderAnalysis));
+$('#analysis-refresh').addEventListener('click',loadAnalysis);
+async function loadOverview(){try{overview=await get('/api/overview');$('#connection').textContent='● DATABASE CONNECTED';$('#connection').className='pill';const s=overview.stats;$('#metrics').innerHTML=[['Competitions',s.competitions,'Catalogue records'],['Teams',s.teams,'Tracked teams'],['Fixtures',s.fixtures,'Ingested matches'],['Published predictions',s.published_predictions,'Visible recommendations']].map(([l,v,h])=>`<div class="metric"><label>${l}</label><strong>${num(v)}</strong><small>${h}</small></div>`).join('');$('#recent').innerHTML=overview.recent_fixtures.length?overview.recent_fixtures.map(fixtureRow).join(''):'<div class="empty">No fixtures have been ingested yet.</div>';$('#data-metrics').innerHTML=[['Sports',s.sports],['Model versions',s.model_versions],['Settled predictions',s.settled_predictions],['Published predictions',s.published_predictions]].map(([l,v])=>`<div class="metric"><label>${l}</label><strong>${num(v)}</strong></div>`).join('');$('#status-breakdown').innerHTML=overview.fixture_status.length?overview.fixture_status.map(x=>`<div class="item"><b>${esc(x.status)}</b><span>${num(x.count)}</span></div>`).join(''):'No fixture statuses recorded.';$('#sync-list').innerHTML=overview.sync.length?overview.sync.map(x=>`<div class="item"><div><b>${esc(x.provider)} · ${esc(x.resource)}</b><div class="meta">Last success: ${x.last_success_at?new Date(x.last_success_at).toLocaleString():'Not recorded'}</div></div><span class="tag">${esc(x.status)}</span></div>`).join(''):'No provider sync records.'}catch(e){$('#connection').textContent='● DATABASE OFFLINE';$('#connection').className='pill status-bad';$('#recent').innerHTML='<div class="empty">Database connection is not ready. No sample data is being substituted.</div>';$('#metrics').innerHTML='<div class="metric"><label>Data layer</label><strong>Offline</strong><small>Check Preview database configuration</small></div>'}}
 async function loadFixtures(status=''){const el=$('#fixture-list');el.innerHTML='<div class="empty">Loading fixtures…</div>';try{const d=await get('/api/fixtures?limit=60'+(status?'&status='+encodeURIComponent(status):''));el.innerHTML=d.fixtures.length?d.fixtures.map(fixtureRow).join(''):'<div class="empty">No fixtures match this filter.</div>'}catch(e){el.innerHTML='<div class="empty">Fixtures could not be loaded.</div>'}}
 document.querySelectorAll('[data-status]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-status]').forEach(x=>x.classList.toggle('selected',x===b));loadFixtures(b.dataset.status)}));
-async function loadPredictions(){const el=$('#prediction-list');el.innerHTML='<tr><td colspan="6" class="muted">Loading published predictions…</td></tr>';try{const d=await get('/api/predictions');el.innerHTML=d.predictions.length?d.predictions.map(p=>`<tr><td><b>${esc(p.home_team||'TBD')} vs ${esc(p.away_team||'TBD')}</b><div class="meta">${esc(p.competition||'')} · ${p.scheduled_at?new Date(p.scheduled_at).toLocaleString():''}</div></td><td>${esc(p.market_name||p.selection_key)}</td><td>${p.probability==null?'—':(Number(p.probability)*100).toFixed(1)+'%'}</td><td>${p.decimal_odds??'—'}</td><td>${p.estimated_edge==null?'—':(Number(p.estimated_edge)*100).toFixed(1)+'%'}</td><td>${esc(p.model_name||'—')} ${esc(p.model_version||'')}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">No published predictions yet. This is expected until historical data, odds and validated models are ready.</td></tr>'}catch(e){el.innerHTML='<tr><td colspan="6" class="muted">Prediction records could not be loaded.</td></tr>'}}
-async function loadPerformance(){try{const d=await get('/api/performance'),s=d.summary;$('#performance-metrics').innerHTML=[['Settled',s.settled],['Wins',s.wins],['Losses',s.losses],['Net units',Number(s.profit_units||0).toFixed(2)]].map(([l,v])=>`<div class="metric"><label>${l}</label><strong>${num(v)}</strong></div>`).join('');$('#market-performance').innerHTML=d.by_market.length?d.by_market.map(x=>`<div class="item"><div><b>${esc(x.name||x.market_code||'Market')}</b><div class="meta">${x.wins} wins / ${x.settled} settled</div></div><b>${Number(x.profit_units||0).toFixed(2)} units</b></div>`).join(''):'No settled results yet.';$('#settlement-list').innerHTML=d.recent_results.length?d.recent_results.map(x=>`<div class="item"><div><b>${esc(x.home_team||'TBD')} vs ${esc(x.away_team||'TBD')}</b><div class="meta">${esc(x.market||'Market')} · ${x.settled_at?new Date(x.settled_at).toLocaleDateString():''}</div></div><div class="right"><b>${esc(x.outcome)}</b><div class="meta">${Number(x.profit_units||0).toFixed(2)} units</div></div></div>`).join(''):'No settled results yet.'}catch(e){$('#settlement-list').textContent='Performance data could not be loaded.'}}
+async function loadFootballAnalytics(){
+ const metrics=$('#football-model-metrics'),note=$('#football-model-note'),status=$('#football-model-status');
+ $('#football-backtest-rows').innerHTML='<tr><td colspan="5" class="muted">Running chronological evaluation…</td></tr>';
+ try{
+  const d=await get('/api/overview?dataset=football-model'),sum=d.summary||{},ev=d.evaluation||{},m=ev.metrics||{};
+  metrics.innerHTML=[['Finished fixtures',sum.finished_fixtures],['Eligible history',sum.eligible_fixtures],['Competitions',sum.competitions],['Holdout fixtures',ev.test_rows||0]].map(([l,v])=>'<div class="metric"><label>'+l+'</label><strong>'+num(v)+'</strong></div>').join('');
+  status.textContent=ev.status==='evaluated'?'Research backtest complete':'Research · insufficient sample';
+  if(ev.status==='evaluated'){
+   note.textContent='Chronological holdout: '+num(ev.train_rows)+' earlier fixtures, '+num(ev.validation_rows)+' internal validation fixtures for shrinkage selection, then '+num(ev.test_rows)+' unseen fixtures ('+new Date(ev.test_start).toLocaleDateString()+' to '+new Date(ev.test_end).toLocaleDateString()+'). Selected shrinkage: '+ev.selected_shrinkage+'. The model uses only each team’s five earlier completed matches and competition scoring rates available before kickoff. 1X2 accuracy '+(Number(m.outcome_accuracy)*100).toFixed(1)+'%; Brier '+Number(m.outcome_brier).toFixed(4)+' versus competition baseline '+Number(m.baseline_outcome_brier).toFixed(4)+'. '+(Number(m.brier_improvement_pct)>=0?'Brier improvement ':'Brier deterioration ')+Math.abs(Number(m.brier_improvement_pct)).toFixed(1)+'%. This is research evidence, not a publishing approval.';
+   const rows=[
+    ['1X2 outcome',m.samples,(Number(m.outcome_accuracy)*100).toFixed(1)+'% accuracy','Brier '+Number(m.baseline_outcome_brier).toFixed(4),'Brier '+Number(m.outcome_brier).toFixed(4)],
+    ['Total goals Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_1_5).toFixed(4),'—','—'],
+    ['Total goals Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_2_5).toFixed(4),'—','—'],
+    ['Total goals Over 3.5',m.samples,'Brier '+Number(m.goal_market_brier?.over_3_5).toFixed(4),'—','—'],
+    ['Home team Over 0.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_0_5).toFixed(4),'—','—'],
+    ['Home team Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_1_5).toFixed(4),'—','—'],
+    ['Home team Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.home_over_2_5).toFixed(4),'—','—'],
+    ['Away team Over 0.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_0_5).toFixed(4),'—','—'],
+    ['Away team Over 1.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_1_5).toFixed(4),'—','—'],
+    ['Away team Over 2.5',m.samples,'Brier '+Number(m.goal_market_brier?.away_over_2_5).toFixed(4),'—','—'],
+    ['Both teams to score',m.samples,'Brier '+Number(m.btts_brier).toFixed(4),'—','—'],
+    ['Home goals',m.samples,'MAE '+Number(m.home_goals_mae).toFixed(3),'—','Goals'],
+    ['Away goals',m.samples,'MAE '+Number(m.away_goals_mae).toFixed(3),'—','Goals']
+   ];
+   $('#football-backtest-rows').innerHTML=rows.map(r=>'<tr><td><b>'+r[0]+'</b></td><td>'+num(r[1])+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td></tr>').join('');
+   const comps=ev.by_competition||[];
+   $('#football-competition-rows').innerHTML=comps.length?comps.map(x=>'<tr><td><b>'+esc(x.competition)+'</b></td><td>'+num(x.samples)+'</td><td>'+(Number(x.metrics.outcome_accuracy)*100).toFixed(1)+'%</td><td>'+Number(x.metrics.outcome_brier).toFixed(4)+'</td><td>'+((Number(x.metrics.home_goals_mae)+Number(x.metrics.away_goals_mae))/2).toFixed(3)+'</td></tr>').join(''):'<tr><td colspan="5" class="muted">No competition holdout rows.</td></tr>';
+   const calibration=m.calibration||{};
+   const calibrationLabels=[['1X2 · Home win','home_win'],['1X2 · Draw','draw'],['1X2 · Away win','away_win'],['Total goals Over 1.5','over_1_5'],['Total goals Over 2.5','over_2_5'],['Total goals Over 3.5','over_3_5'],['Home team Over 0.5','home_over_0_5'],['Home team Over 1.5','home_over_1_5'],['Home team Over 2.5','home_over_2_5'],['Away team Over 0.5','away_over_0_5'],['Away team Over 1.5','away_over_1_5'],['Away team Over 2.5','away_over_2_5'],['Both teams to score','btts_yes']];
+   $('#football-calibration-rows').innerHTML=calibrationLabels.map(([label,key])=>{const c=calibration[key]||{};return '<tr><td><b>'+label+'</b></td><td>'+num(c.samples)+'</td><td>'+(c.expected_calibration_error==null?'—':Number(c.expected_calibration_error).toFixed(4))+'</td><td>'+(c.max_calibration_error==null?'—':Number(c.max_calibration_error).toFixed(4))+'</td></tr>';}).join('');
+  }else{
+   note.textContent=ev.message||'Insufficient chronological history for an out-of-sample evaluation.';
+   $('#football-backtest-rows').innerHTML='<tr><td colspan="5" class="muted">'+esc(ev.message||'More eligible fixtures are required.')+'</td></tr>';
+   $('#football-competition-rows').innerHTML='<tr><td colspan="5" class="muted">No holdout results available.</td></tr>';
+  }
+ }catch(e){
+  metrics.innerHTML='<div class="empty">Football model evaluation is unavailable.</div>';
+  note.textContent='The read-only football evaluation could not be loaded. No predictions were published.';
+  $('#football-backtest-rows').innerHTML='<tr><td colspan="5" class="muted">Evaluation temporarily unavailable.</td></tr>';
+  $('#football-competition-rows').innerHTML='<tr><td colspan="5" class="muted">Evaluation temporarily unavailable.</td></tr>';
+ }
+}
+async function loadBasketball(){
+ if(!overview) await loadOverview();
+ const s=(overview?.sport_stats||[]).find(x=>x.sport==='basketball')||{competitions:0,teams:0,fixtures:0,published_predictions:0};
+ const a=overview?.basketball_analytics||{},sum=a.summary||{};
+ $('#basketball-metrics').innerHTML=[['Competitions',s.competitions],['Teams',s.teams],['Fixtures',s.fixtures],['Published predictions',s.published_predictions]].map(([l,v])=>`<div class="metric"><label>${l}</label><strong>${num(v)}</strong></div>`).join('');
+ $('#basketball-data-metrics').innerHTML=[['Period score records',sum.period_scores],['Fixtures with periods',sum.fixtures_with_period_scores],['Completed periods',sum.completed_period_scores],['Quarter / half records',`${num(sum.quarter_scores)} / ${num(sum.half_scores)}`]].map(([l,v])=>`<div class="metric"><label>${l}</label><strong>${num(v)}</strong></div>`).join('');
+ const periodName=(t,n)=>t==='half'?(Number(n)===1?'First half':'Second half'):`Q${n}`;
+ $('#basketball-periods').innerHTML=(a.periods||[]).length?a.periods.map(p=>`<tr><td><b>${periodName(p.period_type,p.period_number)}</b></td><td>${num(p.score_rows)}</td><td>${num(p.completed_rows)}</td><td>${p.avg_home_points??'—'}</td><td>${p.avg_away_points??'—'}</td><td>${p.avg_combined_points??'—'}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">No period scores imported yet.</td></tr>';
+ $('#basketball-competitions').innerHTML=(a.competitions||[]).length?a.competitions.map(c=>`<tr><td><b>${esc(c.competition)}</b><div class="meta">${esc(c.country||'')}</div></td><td>${esc(c.season||'—')}</td><td>${num(c.fixtures)}</td><td>${num(c.finished_fixtures)}</td><td>${num(c.fixtures_with_period_scores)}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">No basketball competition records yet.</td></tr>';
+ $('#basketball-teams').innerHTML=(a.teams||[]).length?a.teams.map(t=>`<tr><td><b>${esc(t.team_name)}</b></td><td>${num(t.games)}</td><td>${t.avg_points_for??'—'}</td><td>${t.avg_points_against??'—'}</td><td>${t.avg_total_points??'—'}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">Team averages will appear after enough completed quarter scores are imported.</td></tr>';
+ const period={first_half:'First half',second_half:'Second half',q1:'Q1',q2:'Q2',q3:'Q3',q4:'Q4',full_game:'Full game'},scope={home:'Home team',away:'Away team',combined:'Combined'};
+ const markets=(overview?.markets||[]).filter(x=>x.sport==='basketball'&&x.is_active);
+ const stats=new Map((a.market_stats||[]).map(x=>[String(x.market_id),x]));
+ const order={first_half:0,second_half:1,q1:2,q2:3,q3:4,q4:5,full_game:6};
+ markets.sort((x,y)=>((x.market_code==='moneyline'?7:order[x.period_scope]??8)-(y.market_code==='moneyline'?7:order[y.period_scope]??8))||String(x.selection_scope).localeCompare(String(y.selection_scope)));
+ const groups=[
+   {key:'moneyline',label:'Full-game moneyline',items:markets.filter(m=>m.market_code==='moneyline')},
+   ...['first_half','second_half','q1','q2','q3','q4','full_game'].map(key=>({key,label:period[key],items:markets.filter(m=>m.period_scope===key&&m.market_code!=='moneyline')}))
+ ];
+ $('#basketball-markets').innerHTML=markets.length?groups.filter(g=>g.items.length).map(g=>{
+   const cards=g.items.map(m=>{
+     const st=stats.get(String(m.id))||{},isMoney=m.market_code==='moneyline';
+     const selection=isMoney?(m.selection_scope==='home'?'Home win':'Away win'):(scope[m.selection_scope]||m.selection_scope);
+     const record=Number(st.predictions||0)===0?'No predictions yet':`${num(st.predictions)} predictions · ${num(st.settled)} settled`;
+     const decided=Number(st.wins||0)+Number(st.losses||0),accuracy=decided?(Number(st.wins||0)/decided*100).toFixed(1)+'% accuracy':'Not evaluated yet';const result=Number(st.settled||0)===0?'Not evaluated yet':`${num(st.wins)} correct / ${num(st.losses)} incorrect / ${num(st.pushes)} pushes · ${accuracy}`;
+     return `<div class="market"><strong>${esc(selection)}</strong><div class="meta">${record}</div><div class="meta">${result}</div></div>`;
+   }).join('');
+   return `<details class="market-group"><summary><b>${esc(g.label)}</b><span class="sub">${g.items.length} selections</span></summary><div class="marketlist">${cards}</div></details>`;
+ }).join(''):'<div class="empty">No basketball markets are configured yet.</div>';
+ try{
+  const ds=await get('/api/overview?dataset=basketball&limit=2000'),r=ds.summary||{};
+  $('#basketball-readiness').innerHTML=[['Finished games',r.finished_fixtures],['Full-game targets',r.full_game_targets],['First-half targets',r.first_half_targets],['Second-half targets',r.second_half_targets],['Complete quarter sets',r.complete_quarter_targets],['Usable history rows',r.rows_with_three_prior_games]].map(([l,v])=>`<div class="metric"><label>${l}</label><strong>${num(v)}</strong></div>`).join('');
+  const ev=ds.evaluation||{};const evalText=ev.status==='evaluated'?`Chronological holdout test: ${num(ev.train_rows)} training rows, ${num(ev.test_rows)} test rows. Moneyline accuracy ${(Number(ev.moneyline?.accuracy||0)*100).toFixed(1)}%; full-game home points MAE ${ev.full_game_points?.home?.mae??'—'}.`:`Model evaluation: ${esc(ev.message||'Insufficient historical data for reliable evaluation.')}`;
+  $('#basketball-readiness-note').textContent=`Dataset prepared from ${num(r.dataset_rows)} finished games. Rows counted as usable have at least 3 earlier completed games for both teams. Features use only matches before each fixture to avoid future-data leakage. ${evalText}`;
+  const bt=ds.backtest||{},mr=ds.market_readiness||{};
+  const periodLabels={full_game:'Full game',first_half:'First half',second_half:'Second half',q1:'Q1',q2:'Q2',q3:'Q3',q4:'Q4'};
+  const selectionLabels={home:'Home points',away:'Away points',combined:'Combined points'};
+  const scoreRows=Object.values(bt.score_forecasts||{}).sort((x,y)=>(['full_game','first_half','second_half','q1','q2','q3','q4'].indexOf(x.period)-['full_game','first_half','second_half','q1','q2','q3','q4'].indexOf(y.period))||(['home','away','combined'].indexOf(x.selection)-['home','away','combined'].indexOf(y.selection)));
+  const rows=[];
+  if(bt.moneyline?.samples) rows.push(`<tr><td><b>Full-game moneyline</b></td><td>${num(bt.moneyline.samples)}</td><td>${(Number(bt.moneyline.accuracy)*100).toFixed(1)}% accuracy</td><td>${(Number(bt.moneyline.baseline_accuracy)*100).toFixed(1)}% accuracy</td><td>Brier ${Number(bt.moneyline.brier).toFixed(3)}</td></tr>`);
+  for(const x of scoreRows){
+    rows.push(`<tr><td><b>${esc(periodLabels[x.period]||x.period)} · ${esc(selectionLabels[x.selection]||x.selection)}</b></td><td>${num(x.samples)}</td><td>${x.samples?Number(x.mae).toFixed(2):'—'}</td><td>${x.samples?Number(x.baseline_mae).toFixed(2):'—'}</td><td>${x.improvement_vs_baseline_pct==null?'—':Number(x.improvement_vs_baseline_pct).toFixed(1)+'%'}</td></tr>`);
+  }
+  $('#basketball-backtest-rows').innerHTML=rows.length?rows.join(''):'<tr><td colspan="5" class="muted">Insufficient history to run an out-of-sample backtest.</td></tr>';
+  const governance=ds.governance||{},gates=governance.gates||[];
+  const gateLabels={available:'Available',evaluated:'Evaluated',improved:'Improved',passed:'Passed',blocked:'Blocked',not_passed:'Not passed'};
+  $('#basketball-governance-gates').innerHTML=gates.length?gates.map(g=>'<div class="item"><div><b>'+esc(g.key.replaceAll('_',' '))+'</b><div class="meta">'+esc(g.detail)+'</div></div><span class="tag">'+esc(gateLabels[g.status]||g.status)+'</span></div>').join(''):'<div class="empty">Governance evidence is unavailable.</div>';
+  const assessment=governance.model_assessment||{};
+  $('#basketball-governance-note').textContent='Model status: '+(assessment.status||'unavailable')+'. '+(assessment.errors?.join(' ')||'No governance errors reported.')+' No model is registered, activated or published by this evaluation.';
+  const backtestState=bt.status==='evaluated'? `Expanding-window chronological test: ${num(bt.test_rows)} test fixtures across ${num(bt.batches)} batches. Earlier fixtures only are used for each forecast.` : (bt.message||'More historical games are required before backtesting.');
+  $('#basketball-backtest-note').textContent=`${backtestState} ${num(mr.active_markets)} active market selections; ${num(mr.markets_with_lines)} have a configured points line. Score MAE measures forecast error, not probability calibration. Model-based over probabilities remain unavailable until a separate probability model is trained and calibrated.`;
+ }catch(e){$('#basketball-readiness').innerHTML='<div class="empty">Dataset audit is temporarily unavailable.</div>';$('#basketball-backtest-rows').innerHTML='<tr><td colspan="5" class="muted">Backtest audit is temporarily unavailable.</td></tr>'}
+ const el=$('#basketball-fixtures');el.innerHTML='<div class="empty">Loading basketball fixtures…</div>';
+ try{const d=await get('/api/fixtures?limit=20&sport=basketball');el.innerHTML=d.fixtures.length?d.fixtures.map(fixtureRow).join(''):'<div class="empty">No basketball fixtures have been ingested yet.</div>'}
+ catch(e){el.innerHTML='<div class="empty">Basketball fixtures could not be loaded.</div>'}
+}
+async function loadBasketballReadiness(){
+ const note=$('#basketball-diagnostics-note'),metrics=$('#basketball-diagnostics-metrics'),coverage=$('#basketball-diagnostics-coverage'),marketRows=$('#basketball-diagnostics-markets');
+ note.textContent='Loading read-only diagnostics from the Preview database…';
+ try{
+  const d=await get('/api/overview?dataset=basketball-readiness'),s=d.summary||{};
+  metrics.innerHTML=[
+   ['Finished games',s.finished_games],
+   ['Complete quarter sets',s.complete_quarter_games],
+   ['Model-ready games',s.feature_ready_games],
+   ['Active market selections',s.active_markets]
+  ].map(([label,value])=>`<div class="metric"><label>${label}</label><strong>${num(value)}</strong></div>`).join('');
+  coverage.innerHTML=(d.coverage||[]).length?d.coverage.map(r=>`<tr><td><b>${esc(r.competition||'Unknown')}</b></td><td>${esc(r.season||'Unknown')}</td><td>${num(r.finished_games)}</td><td>${num(r.complete_quarter_games)}</td><td>${num(r.feature_ready_games)}</td><td>${num(r.games_missing_quarter_data)}</td><td>${num(r.games_missing_team_history)}</td></tr>`).join(''):'<tr><td colspan="7" class="muted">No completed basketball games with final scores yet.</td></tr>';
+  const periods={first_half:'First half',second_half:'Second half',q1:'Q1',q2:'Q2',q3:'Q3',q4:'Q4',full_game:'Full game'};
+  const scopes={home:'Home',away:'Away',combined:'Combined',moneyline:'Moneyline'};
+  marketRows.innerHTML=(d.markets||[]).length?d.markets.map(r=>`<tr><td><b>${esc(r.market_code)}</b></td><td>${esc(periods[r.period_scope]||r.period_scope||'Full game')}</td><td>${esc(scopes[r.selection_scope]||r.selection_scope||'—')}</td><td>${num(r.active_markets)}</td><td>${num(r.markets_with_lines)}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">No active basketball markets found.</td></tr>';
+  $('#basketball-diagnostics-market-count').textContent=`${num(s.active_markets)} active selections`;
+  const quality=d.data_quality||{},gates=quality.gates||[];
+  const gateSummary=gates.map(g=>g.key.replaceAll('_',' ')+': '+g.status).join(' · ');
+  note.textContent=`Read-only Preview database audit. A game is model-ready when both teams have at least 3 earlier completed games. Complete quarter sets require final Q1, Q2, Q3 and Q4 scores. ${num(s.games_missing_team_history)} games still lack enough prior team history; ${num(s.games_missing_quarter_data)} are missing complete quarter data. Data-quality gates: ${gateSummary||'unavailable'}. Coverage does not approve a model or enable publication. No provider requests or database writes were made.`;
+ }catch(e){
+  note.textContent='Readiness diagnostics could not be loaded. The existing analytics and backtest panels are unaffected.';
+  metrics.innerHTML='<div class="empty">Diagnostics unavailable.</div>';
+  coverage.innerHTML='<tr><td colspan="7" class="muted">Could not load competition coverage.</td></tr>';
+  marketRows.innerHTML='<tr><td colspan="6" class="muted">Could not load market readiness.</td></tr>';
+ }
+}
+async function loadPredictions(){const el=$('#prediction-list');el.innerHTML='<tr><td colspan="4" class="muted">Loading published predictions…</td></tr>';try{const d=await get('/api/predictions');el.innerHTML=d.predictions.length?d.predictions.map(p=>`<tr><td><b>${esc(p.home_team||'TBD')} vs ${esc(p.away_team||'TBD')}</b><div class="meta">${esc(p.competition||'')} · ${p.scheduled_at?new Date(p.scheduled_at).toLocaleString():''}</div></td><td>${esc(p.market_name||p.selection_key)}</td><td>${p.probability==null?'—':(Number(p.probability)*100).toFixed(1)+'%'}</td><td>${esc(p.model_name||'—')} ${esc(p.model_version||'')}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">No published predictions yet. This is expected until historical data and validated models are ready.</td></tr>'}catch(e){el.innerHTML='<tr><td colspan="4" class="muted">Prediction records could not be loaded.</td></tr>'}}
+async function loadPerformance(){try{if(!overview)await loadOverview();const g=overview?.model_governance||{total:0,publishable:0,blocked:0,models:[]};$('#model-governance-metrics').innerHTML=[['Registered versions',g.total],['Approved active',g.publishable],['Blocked / conflicted',g.blocked]].map(([l,v])=>'<div class="metric"><label>'+l+'</label><strong>'+num(v)+'</strong></div>').join('');$('#model-governance-list').innerHTML=g.models.length?g.models.map(m=>'<div class="item"><div><b>'+esc(m.model_name||'Unnamed model')+' · '+esc(m.version||'No version')+'</b><div class="meta">'+esc(m.sport||'Unknown sport')+' · '+esc(m.status)+'</div>'+(m.errors?.length?'<div class="meta status-bad">'+m.errors.map(esc).join(' · ')+'</div>':'')+(m.warnings?.length?'<div class="meta status-warn">'+m.warnings.map(esc).join(' · ')+'</div>':'')+'</div><span class="tag">'+(m.publish_allowed?'Publication approved':'Not publishable')+'</span></div>').join(''):'<div class="empty">No model versions are registered yet. This is expected before validated training.</div>';const d=await get('/api/performance'),s=d.summary,decided=Number(s.wins||0)+Number(s.losses||0),accuracy=decided?((Number(s.wins||0)/decided)*100).toFixed(1)+'%':'—';$('#performance-metrics').innerHTML=[['Settled',s.settled],['Correct',s.wins],['Incorrect',s.losses],['Accuracy',accuracy]].map(([l,v])=>'<div class="metric"><label>'+l+'</label><strong>'+((typeof v==='string'&&v.includes('%'))?v:num(v))+'</strong></div>').join('');$('#market-performance').innerHTML=d.by_market.length?d.by_market.map(x=>{const n=Number(x.wins||0)+Number(x.losses||0),a=n?(Number(x.wins||0)/n*100).toFixed(1)+'% accuracy':'Not enough results';return '<div class="item"><div><b>'+esc(x.name||x.market_code||'Market')+'</b><div class="meta">'+num(x.wins)+' correct / '+num(x.losses)+' incorrect · '+num(x.settled)+' settled</div></div><b>'+a+'</b></div>'}).join(''):'No settled results yet.';$('#settlement-list').innerHTML=d.recent_results.length?d.recent_results.map(x=>'<div class="item"><div><b>'+esc(x.home_team||'TBD')+' vs '+esc(x.away_team||'TBD')+'</b><div class="meta">'+esc(x.market||'Market')+' · '+(x.settled_at?new Date(x.settled_at).toLocaleDateString():'')+'</div></div><div class="right"><b>'+esc(x.outcome)+'</b></div></div>').join(''):'No settled results yet.'}catch(e){$('#settlement-list').textContent='Performance data could not be loaded.'}}
+
+async function loadCoverage(){
+ const body=$('#coverage-list'),metrics=$('#coverage-metrics'),statuses=$('#coverage-statuses');
+ body.innerHTML='<tr><td colspan="8" class="muted">Loading coverage…</td></tr>';
+ try{
+  const d=await get('/api/data-coverage'),t=d.totals;
+  const pct=t.competitions?100*t.competitions_with_fixtures/t.competitions:0;
+  metrics.innerHTML=[['Catalogue competitions',t.competitions],['With fixtures',t.competitions_with_fixtures],['Ingested fixtures',t.fixtures],['Competition coverage',pct.toFixed(1)+'%']].map(([l,v])=>`<div class="metric"><label>${l}</label><strong>${typeof v==='string'&&v.includes('%')?v:num(v)}</strong><small>${l==='With fixtures'?'At least one linked fixture':l==='Competition coverage'?'Competitions with ≥1 fixture':'Read-only database totals'}</small></div>`).join('');
+  body.innerHTML=d.coverage.length?d.coverage.map(r=>`<tr><td>${esc(r.sport||'Unknown')}</td><td>${esc(r.provider||'Unknown')}</td><td>${esc(r.season||'Unknown')}</td><td>${num(r.competitions)}</td><td>${num(r.competitions_with_fixtures)}</td><td>${num(r.fixtures)}</td><td>${r.earliest_fixture?new Date(r.earliest_fixture).toLocaleDateString():'—'}</td><td>${r.latest_fixture?new Date(r.latest_fixture).toLocaleDateString():'—'}</td></tr>`).join(''):'<tr><td colspan="8" class="muted">No competition catalogue rows found.</td></tr>';
+  statuses.innerHTML=d.statuses.length?d.statuses.map(r=>`<div class="item"><div><b>${esc(r.sport||'Unknown')} · ${esc(r.provider||'Unknown')}</b><div class="meta">${esc(r.status||'Unknown status')}</div></div><b>${num(r.fixtures)}</b></div>`).join(''):'<div class="empty">No fixture status records.</div>';
+  $('#coverage-updated').textContent='Updated '+new Date().toLocaleTimeString();
+ }catch(e){body.innerHTML='<tr><td colspan="8" class="muted">Coverage could not be loaded. Check the Preview database connection.</td></tr>';metrics.innerHTML='<div class="metric"><label>Coverage</label><strong>Unavailable</strong></div>';statuses.innerHTML='<div class="empty">Coverage query failed.</div>'}
+}
+
+function renderSportApiCatalogue(){
+ const body=$('#sportapi-catalogue-list'),query=$('#sportapi-catalogue-search').value.trim().toLowerCase();
+ if(!sportApiCatalogue){body.innerHTML='<tr><td colspan="7" class="muted">Catalogue not loaded yet.</td></tr>';return}
+ const rows=sportApiCatalogue.competitions.filter(x=>!query||(x.name+' '+x.country).toLowerCase().includes(query));
+ body.innerHTML=rows.length?rows.map(x=>`<tr><td>${esc(x.country)}</td><td><b>${esc(x.name)}</b></td><td>${Number(x.domestic)===1?'Domestic':'Continental / international'}</td><td>${x.fixtures_count==null?'—':num(x.fixtures_count)}</td><td>${x.teams_count==null?'—':num(x.teams_count)}</td><td>${x.has_standings?'Yes':'No'}</td><td>${x.has_fixtures?'Yes':'No'}</td></tr>`).join(''):'<tr><td colspan="7" class="muted">No competitions match this search.</td></tr>';
+ $('#sportapi-catalogue-meta').textContent=rows.length+' of '+sportApiCatalogue.competition_count+' competitions · '+sportApiCatalogue.countries+' country / region groups';
+}
+async function loadSportApiCatalogue(){
+ if(sportApiCatalogue){renderSportApiCatalogue();return}
+ if(sportApiCatalogueLoading)return sportApiCatalogueLoading;
+ $('#sportapi-catalogue-meta').textContent='Loading provider catalogue…';
+ $('#sportapi-catalogue-list').innerHTML='<tr><td colspan="7" class="muted">Loading the live SportAPI catalogue…</td></tr>';
+ sportApiCatalogueLoading=(async()=>{
+  try{
+   const d=await get('/api/overview?dataset=football-catalogue');
+   sportApiCatalogue=d;
+   const withFixtures=d.competitions.filter(x=>x.has_fixtures).length;
+   const withStandings=d.competitions.filter(x=>x.has_standings).length;
+   $('#sportapi-catalogue-metrics').innerHTML=[['Provider competitions',d.competition_count],['Countries / regions',d.countries],['With fixture feed',withFixtures],['With standings',withStandings]].map(([label,value])=>`<div class="metric"><label>${label}</label><strong>${num(value)}</strong></div>`).join('');
+   renderSportApiCatalogue();
+  }catch(e){
+   $('#sportapi-catalogue-meta').textContent='Catalogue unavailable';
+   $('#sportapi-catalogue-list').innerHTML='<tr><td colspan="7" class="muted">SportAPI catalogue could not be loaded. Historical coverage above remains available.</td></tr>';
+  }finally{sportApiCatalogueLoading=null}
+ })();
+ return sportApiCatalogueLoading;
+}
+$('#sportapi-catalogue-search').addEventListener('input',renderSportApiCatalogue);
+
+async function runHfImportPreview(){
+ const button=$('#hf-import-preview'),out=$('#hf-import-result');
+ button.disabled=true;button.textContent='Checking dataset…';out.textContent='Running read-only mapping checks against the historical source…';
+ try{
+  const response=await fetch('/api/historical-import-design-audit?hf_import_preview=1',{method:'GET',headers:{accept:'application/json'},cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||'Preview request failed');
+  const leagueCounts=data.per_league_season||{};
+  const leagues=Object.entries(leagueCounts).map(([key,value])=>({label:key,count:value}));
+  const coverage=Array.isArray(data.source_league_coverage)?data.source_league_coverage:[];
+  const summary=[
+   '<div class="grid" style="margin:10px 0">',
+   ...[['Source rows scanned',data.source_rows_scanned],['Candidate fixtures',data.candidate_fixtures],['Unique teams',data.unique_teams],['Progress',data.progress_percent==null?'—':Number(data.progress_percent).toFixed(2)+'%']].map(([label,value])=>'<div class="metric"><label>'+esc(label)+'</label><strong>'+esc(value??'—')+'</strong></div>'),
+   '</div>',
+   '<p class="notice">Read-only: '+num(data.database_writes)+' database writes · '+num(data.provider_requests)+' provider requests. Source: '+esc(data.source||'Hugging Face')+'. Rows '+esc(data.row_start??'—')+'–'+esc(data.row_end??'—')+' of '+esc(data.total_source_rows??'—')+'.</p>',
+   '<details><summary><b>League and season mapping</b></summary><div class="tablewrap"><table class="data-table"><thead><tr><th>Competition</th><th>Season</th><th>Fixtures</th></tr></thead><tbody>'+ (leagues.length?leagues.map(x=>'<tr><td>'+esc(x.label||'Unmapped')+'</td><td>—</td><td>'+num(x.count)+'</td></tr>').join(''):'<tr><td colspan="3">No mapped league-season rows returned.</td></tr>')+'</tbody></table></div></details>',
+   '<details><summary><b>Source coverage and skipped rows</b></summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:11px">'+esc(JSON.stringify({source_league_coverage:coverage,skipped:data.skipped||{}},null,2))+'</pre></details>'
+  ];
+  out.innerHTML=summary.join('');
+ }catch(error){out.textContent='Preview failed: '+error.message+'. No import was started.'}
+ finally{button.disabled=false;button.textContent='Run read-only preview'}
+}
+$('#hf-import-preview').addEventListener('click',runHfImportPreview);
+let hfImportStopRequested=false,hfImportRunning=false;
+async function runHfImport(){
+ const tokenInput=$('#hf-import-token'),runButton=$('#hf-import-run'),stopButton=$('#hf-import-stop'),out=$('#hf-import-result');
+ const token=tokenInput.value.trim();
+ if(!token){out.textContent='Enter the Preview ingest token to authorize the import. The token is not stored.';tokenInput.focus();return}
+ if(hfImportRunning)return;
+ hfImportRunning=true;hfImportStopRequested=false;runButton.disabled=true;stopButton.disabled=false;runButton.textContent='Import running…';
+ let completedThisSession=0;
+ try{
+  while(!hfImportStopRequested&&completedThisSession<20){
+   const response=await fetch('/api/historical-import-design-audit',{method:'POST',headers:{'content-type':'application/json',accept:'application/json'},body:JSON.stringify({token,mode:'hf-football-import-run',confirm:'START EDGE XI HUGGINGFACE FOOTBALL IMPORT'}),cache:'no-store'});
+   const data=await response.json();
+   if(!response.ok||!data.ok)throw new Error(data.error||'Import batch failed');
+   completedThisSession++;
+   const progress=Number(data.progress_percent??0),rows=Number(data.rows_scanned??0),total=Number(data.total_source_rows??673966);
+   out.innerHTML='<div class="grid" style="margin:10px 0"><div class="metric"><label>Source rows processed</label><strong>'+num(rows)+' / '+num(total)+'</strong></div><div class="metric"><label>Progress</label><strong>'+progress.toFixed(2)+'%</strong></div><div class="metric"><label>Fixtures inserted</label><strong>'+num(data.fixtures_inserted??0)+'</strong></div><div class="metric"><label>Fixtures updated</label><strong>'+num(data.fixtures_updated??0)+'</strong></div></div><p class="notice">This session: '+completedThisSession+' batch(es) · '+num(data.provider_requests??0)+' SportAPI requests · '+esc(data.status||'running')+'.</p>';
+   if(data.blocked){out.insertAdjacentHTML('beforeend','<p class="notice">Import paused because '+num(data.unresolved_mappings)+' mappings need review. Cursor has not advanced past the blocked batch.</p>');break}
+   if(data.complete){out.insertAdjacentHTML('beforeend','<p class="notice">Historical import complete. All source rows have been processed.</p>');tokenInput.value='';break}
+   if(!data.ok)throw new Error(data.error||'Import batch did not complete');
+  }
+  if(!hfImportStopRequested&&completedThisSession>=20)out.insertAdjacentHTML('beforeend','<p class="notice">Safety pause after 20 batches. Select Start / continue import to resume from the saved cursor.</p>');
+  if(hfImportStopRequested)out.insertAdjacentHTML('beforeend','<p class="notice">Paused. Progress is saved. Select Start / continue import to resume.</p>');
+ }catch(error){out.insertAdjacentHTML('beforeend','<p class="notice">Import stopped: '+esc(error.message)+'. Any completed batches remain saved; retry to resume.</p>')}
+ finally{hfImportRunning=false;runButton.disabled=false;stopButton.disabled=true;runButton.textContent='Start / continue import'}
+}
+$('#hf-import-run').addEventListener('click',runHfImport);
+$('#hf-import-stop').addEventListener('click',()=>{hfImportStopRequested=true;$('#hf-import-stop').disabled=true});
 function tick(){const d=new Date();$('#clock').textContent=d.toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}tick();setInterval(tick,30000);loadOverview();
 </script></body></html>
