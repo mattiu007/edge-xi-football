@@ -47,3 +47,23 @@ Do not label any candidate licensed, commercially cleared or imported based only
 2. Continue searching for genuinely open datasets with explicit data-level commercial reuse terms, including national federation and government/open-data repositories.
 3. If a candidate is cleared, implement a source-specific importer with immutable provenance, season-level expected-game reconciliation, duplicate/conflict checks, quarter-score reconciliation, and a read-only dry run before any Preview writes.
 4. Keep NBA, NBL, EuroLeague and EuroCup coverage independently reported. Do not infer one competition's coverage from another.
+
+## Existing free provider route: SportAPI
+
+A material alternative was verified on 2026-12-29 and should be prioritised over the unofficial public mirrors above:
+
+- SportAPI's published Free plan provides 1,000 requests/day and 7,000/month, with no card and no automatic paid conversion.
+- Its FAQ explicitly permits using API data in commercial websites/apps, model training, analysis, and publishing/selling derived predictions. It prohibits republishing the raw feed or sharing the API key.
+- SportAPI states it grants these permissions but is not a licensee of the leagues and gives no warranty regarding third-party rights. The provider's contractual permission is therefore useful, but it does not conclusively resolve every league-level right.
+- Its basketball API covers NBA, NBL, EuroLeague and EuroCup. Its FAQ says NBA historical box scores and play-by-play extend back to 2022–23. The API returns per-game quarter periods and has season/team schedule endpoints.
+- Edge XI already has a Preview-only SportAPI key configured and a season/team importer in `lib/basketball-season-import.js`. That importer is designed to read league/season metadata, fetch one schedule per team-season, reject 200-row capped responses, deduplicate game IDs, require final scores and Q1–Q4, and reconcile the distinct finished-game count against the provider's expected played count.
+- The current importer plan is read-only and costs four requests (one league metadata request per competition). The importer itself is resumable and uses Preview writes only. It preserves a reserve of five daily and 100 monthly requests.
+
+Official provider references:
+- Basketball API and endpoints: https://sportapi.ai/basketball-api
+- FAQ, free limits, commercial-use permission and model-training permission: https://sportapi.ai/faq
+- Terms of use: https://sportapi.ai/terms
+
+### Updated execution decision
+
+Use the existing SportAPI Free account as the primary acquisition route for the four approved competitions, subject to its stated terms and the league-rights caveat. Do not purchase or upgrade any plan. First run the four-request read-only season/team plan and inspect each league's actual season coverage, expected played counts, team-job count, and rate-limit headers. Then import in small resumable batches into the isolated basketball Preview database, retaining the configured reserves. Do not reuse the broken date-based importer or its cursor. NBA public PBP and NBL CSV sources remain fallback/reconciliation candidates, not the default import path.
