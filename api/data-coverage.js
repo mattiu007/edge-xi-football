@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless';
-import { fillResultsGap, LEAGUES, SEASONS } from '../lib/results-gap-import.js';
+import { fillResultsGap, JOBS } from '../lib/results-gap-import.js';
 
 // Private page: /api/data-coverage?fill=1
 const page = () => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,9 +7,9 @@ const page = () => `<!doctype html><meta charset="utf-8"><meta name="viewport" c
 <h3>Fill results gap</h3><input id="t" type="password" placeholder="Your token" style="width:100%;padding:10px">
 <p><button id="c">1. Check (no changes)</button> <button id="w">2. Import</button></p><pre id="o" style="white-space:pre-wrap"></pre>
 <script>
-const jobs=${JSON.stringify(Object.keys(SEASONS).flatMap(season => Object.keys(LEAGUES).map(code => ({ season, code }))))};
+const jobs=${JSON.stringify(JOBS)};
 async function run(write){
-  o.textContent='';c.disabled=w.disabled=true;
+  o.textContent='Keep this page open. '+jobs.length+' files to go.\\n';c.disabled=w.disabled=true;
   for(const j of jobs){
     try{
       const r=await fetch('/api/data-coverage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...j,write,token:t.value})});
