@@ -1,4 +1,35 @@
 import { neon } from '@neondatabase/serverless';
+import { dailyPredictions } from '../lib/daily-predictions.js';
+
+// Private page: /api/data-coverage?today=1
+const todayPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edge XI picks</title><body style="font-family:sans-serif;padding:16px">
+<h3>Edge XI</h3><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
+<p><button id="b" style="width:100%;padding:12px">Get today's predictions</button></p><div id="o"></div>
+<script>
+try{t.value=localStorage.getItem('xi')||''}catch(e){}
+const add=(text,bold)=>{const p=document.createElement('p');p.textContent=text;p.style.whiteSpace='pre-line';if(bold)p.style.fontWeight='bold';o.appendChild(p)};
+b.onclick=async()=>{
+  o.textContent='Working...';b.disabled=true;
+  try{
+    const r=await fetch('/api/data-coverage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'predict',token:t.value})});
+    const d=await r.json();o.textContent='';
+    if(!d.ok){add(d.error);}else{
+      try{localStorage.setItem('xi',t.value)}catch(e){}
+      if(!d.picks.length)add('No listed matches from '+d.dates[0]+' to '+d.dates.at(-1)+'.');
+      let day='';
+      for(const m of d.picks){
+        if(m.date!==day){day=m.date;add(day,true);}
+        add(m.home+' v '+m.away+'\\n'+m.country+' '+m.league+' '+m.time+' UK\\n'+m.pick+' '+m.confidence+'%\\nOver 1.5: '+m.over15+'% | Over 2.5: '+m.over25+'% | Both score: '+m.btts+'%');
+      }
+      if(d.skipped.length)add('Not enough data: '+d.skipped.join(', '));
+      if(d.problems.length)add('Problem: '+d.problems.join(', '));
+      add('Estimates only, not guarantees.');
+    }
+  }catch(e){o.textContent=e.message;}
+  b.disabled=false;
+};
+</script>`;
 import { fillResultsGap, JOBS } from '../lib/results-gap-import.js';
 
 // Private page: /api/data-coverage?fill=1
@@ -30,6 +61,7 @@ async function fill(req, res) {
   const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL;
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
   try {
+    if (body.action === 'predict') return res.status(200).json({ ok: true, ...await dailyPredictions(neon(connection)) });
     const report = await fillResultsGap(neon(connection), { code: body.code, season: body.season, write: body.write === true });
     return res.status(200).json({ ok: true, ...report });
   } catch (error) {
@@ -42,6 +74,10 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
   if (req.method === 'POST') return fill(req, res);
+  if (req.method === 'GET' && req.query?.today === '1') {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(200).send(todayPage);
+  }
   if (req.method === 'GET' && req.query?.fill === '1') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(page());
