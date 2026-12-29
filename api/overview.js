@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   if (req.query?.dataset === 'health') return res.status(200).json({ ok: true, service: 'edge-xi', mode: 'read-only', timestamp: new Date().toISOString() });
   if (req.query?.dataset === 'football-catalogue') return footballCatalogueDataset(req, res);
   if (req.query?.dataset === 'football-open-data-audit') return footballOpenDataAudit(req, res);
-  const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
+  const connection = process.env.EDGE_XI_BASKETBALL_POSTGRES_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
   if (req.query?.dataset === 'basketball') return basketballDataset(req, res, connection);
   if (req.query?.dataset === 'basketball-readiness') return basketballReadinessDataset(req, res, connection);
