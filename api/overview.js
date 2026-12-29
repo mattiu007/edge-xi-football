@@ -1,3 +1,4 @@
+import { compare } from '../lib/dixon-coles.js';
 import { neon } from '@neondatabase/serverless';
 import { trainBasketballModels, runBasketballBacktest } from '../lib/basketball-models.js';
 import { assessModelRegistry } from '../lib/model-governance.js';
@@ -360,7 +361,7 @@ async function footballModelDataset(req, res, connection) {
       SELECT f.id AS fixture_id, f.scheduled_at, f.competition_id,
         c.provider || ':' || c.provider_competition_id AS competition_key,
         f.home_team_id, f.away_team_id, f.home_score::numeric AS home_score,
-        f.away_score::numeric AS away_score, c.name AS competition, c.season
+        f.away_score::numeric AS away_score, c.name AS competition, c.season, c.country
       FROM public.fixtures f
       JOIN public.sports s ON s.id=f.sport_id
       JOIN public.competitions c ON c.id=f.competition_id
@@ -368,6 +369,7 @@ async function footballModelDataset(req, res, connection) {
         AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
       ORDER BY f.scheduled_at ASC, f.id ASC
     `;
+      if (req.query?.compare === '1') return res.status(200).json({ ok: true, ...compare(rawRows) });
     const rows = buildFootballHistoryFeatures(rawRows);
 
     const evaluation = runFootballBacktest(rows);
