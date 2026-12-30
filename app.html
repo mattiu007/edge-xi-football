@@ -18,7 +18,7 @@ nav button{flex:1;border:0;border-radius:0;background:none;color:#8b97ad;padding
 select,input{width:100%;margin-top:10px}
 </style></head><body><main>
 <header><h1>Edge <b>XI</b></h1><button class="go" id="refresh">Update picks</button></header>
-<p class="muted" id="status"></p><div id="view"></div>
+<p class="muted">Research only: model estimates, not approved recommendations.</p><p class="muted" id="status"></p><div id="view"></div>
 </main><nav id="nav"></nav>
 <script>
 const SPORTS={predict:'Football',nba:'NBA',euro:'Europe'};
@@ -42,11 +42,11 @@ function games(sport){
   const picks=data[sport]?.picks||[];
   return picks.map(m=>sport==='predict'?{
     sport,league:m.country+' '+m.league,start:ukStart(m.date,m.time),home:m.home,away:m.away,
-    pick:m.best?m.best.label:m.pick,chance:m.best?m.best.chance:m.confidence,strong:!!m.best,
-    chips:['Result: '+m.pick+' '+m.confidence+'%','Over 1.5: '+m.over15+'%','Over 2.5: '+m.over25+'%','Both score: '+m.btts+'%'].concat(m.best?['Take only above '+m.best.fairOdds]:[])
+    pick:m.pick,chance:m.confidence,strong:false,
+    chips:['Result: '+m.pick+' '+m.confidence+'%','Over 1.5: '+m.over15+'%','Over 2.5: '+m.over25+'%','Both score: '+m.btts+'%']
   }:{
     sport,league:m.league||'NBA',start:Date.parse(m.start),home:m.home,away:m.away,
-    pick:m.pick+' to win',chance:m.chance,strong:m.chance>=70,
+    pick:m.pick+' to win',chance:m.chance,strong:false,
     chips:['By about '+m.margin,'Total '+m.total,m.home+' '+m.homePoints,m.away+' '+m.awayPoints].concat(m.tired.map(t=>t+' played yesterday'))
   }).filter(g=>g.start>Date.now());
 }
@@ -54,7 +54,7 @@ function games(sport){
 function card(g){
   const c=el('div','card'+(g.strong?' strong':''));
   c.append(el('div','muted',g.league+' · '+when(g.start)),el('div','teams',g.home+' v '+g.away));
-  const row=el('div','pick');row.append(el('div',null,g.pick+(g.strong?' · STRONG':'')),el('div','pct',g.chance+'%'));
+  const row=el('div','pick');row.append(el('div',null,g.pick+''),el('div','pct',g.chance+'%'));
   const bar=el('div','bar'),fill=el('i');fill.style.width=g.chance+'%';bar.append(fill);
   const chips=el('div','chips');g.chips.forEach(t=>chips.append(el('span',null,t)));
   c.append(row,bar,chips);return c;
@@ -65,10 +65,10 @@ function recordView(view){
     const r=data[key]?.record,c=el('div','card');c.append(el('div','teams',name));
     if(!r)c.append(el('div','muted','Not loaded yet'));
     else{
-      const rows=key==='predict'?[['Strong picks',r.best_won,r.best_lost],['Result picks',r.result_won,r.result_lost]]:[['Strong picks',r.strong_won,r.strong_lost],['All winners',r.won,r.lost]];
+      const rows=key==='predict'?[['Result picks',r.result_won,r.result_lost]]:[['Picks rated 70%+',r.strong_won,r.strong_lost],['All winners',r.won,r.lost]];
       for(const [label,w,l] of rows)c.append(el('div',null,label+': '+w+' won, '+l+' lost'+(w+l?' ('+Math.round(100*w/(w+l))+'%)':'')));
     }
-    for(const t of data[key]?.tests||[])c.append(el('div','muted',t.league+' past test: '+t.accuracy+'% of '+t.games+' (home team always: '+t.home+'%), strong '+t.strongAccuracy+'% of '+t.strong));
+    for(const t of data[key]?.tests||[])c.append(el('div','muted',t.league+' past test: '+t.accuracy+'% of '+t.games+' (home team always: '+t.home+'%), rated 70%+ '+t.strongAccuracy+'% of '+t.strong));
     view.append(c);
   }
 }
@@ -83,7 +83,7 @@ function render(){
     c.append(el('div','teams','Enter your password once'),input,save);view.append(c);return;
   }
   if(tab==='record')return recordView(view);
-  let list=tab==='home'?Object.keys(SPORTS).flatMap(games).filter(g=>g.strong).sort((a,b)=>b.chance-a.chance):games(tab).sort((a,b)=>a.start-b.start);
+  let list=tab==='home'?Object.keys(SPORTS).flatMap(games).filter(g=>g.chance>=65).sort((a,b)=>b.chance-a.chance):games(tab).sort((a,b)=>a.start-b.start);
   if(tab!=='home'){
     const names=[...new Set(list.map(g=>g.league))].sort();
     if(names.length>1){
@@ -91,7 +91,7 @@ function render(){
       s.value=league;s.onchange=()=>{league=s.value;render()};view.append(s);
     }
     if(league)list=list.filter(g=>g.league===league);
-  }else view.append(el('div','muted','Strongest upcoming picks. Strong favourites often have low odds; nothing is guaranteed.'));
+  }else view.append(el('div','muted','Highest model probabilities. Research only: not recommendations.'));
   if(!list.length)view.append(el('div','card',busy?'Loading...':'No upcoming picks here. Tap Update picks.'));
   view.append(...list.map(card));
 }
