@@ -19,7 +19,7 @@ b.onclick=async()=>{
       const x=d.record;
       add('Record so far\\nAll winners: '+x.won+' won, '+x.lost+' lost\\nStrong (70%+): '+x.strong_won+' won, '+x.strong_lost+' lost',true);
       if(!d.picks.length)add('No NBA games in the next 36 hours.');
-      for(const m of d.picks)add(m.away+' at '+m.home+'\\n'+m.time+' (Nigeria)\\nWinner: '+m.pick+' '+m.chance+'%'+(m.chance>=70?' STRONG':'')+'\\nExpected margin: '+m.margin+'\\nExpected total: '+m.total+'\\nTeam totals: '+m.home+' '+m.homePoints+', '+m.away+' '+m.awayPoints+(m.tired.length?'\\nPlayed yesterday: '+m.tired.join(', '):''));
+      for(const m of d.picks)add(m.away+' at '+m.home+'\\n'+m.time+' (Nigeria)\\nWinner: '+m.pick+' '+m.chance+'%'+(m.chance>=70?' STRONG':'')+'\\n'+m.pick+' to win by about '+m.margin+' points'+'\\nExpected total: '+m.total+'\\nTeam totals: '+m.home+' '+m.homePoints+', '+m.away+' '+m.awayPoints+(m.tired.length?'\\nPlayed yesterday: '+m.tired.join(', '):''));
       add('Estimates only. Injuries and rested players are not counted.');
     }
   }catch(e){o.textContent=e.message;}
