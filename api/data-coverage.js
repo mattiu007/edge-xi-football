@@ -17,10 +17,12 @@ b.onclick=async()=>{
     if(!d.ok){add(d.error);}else{
       try{localStorage.setItem('xi',t.value)}catch(e){}
       if(!d.picks.length)add('No listed matches from '+d.dates[0]+' to '+d.dates.at(-1)+'.');
+      const r_=d.record;
+      add('Record so far\\nStrong picks: '+r_.best_won+' won, '+r_.best_lost+' lost\\nResult picks: '+r_.result_won+' won, '+r_.result_lost+' lost',true);
       let day='';
       for(const m of d.picks){
         if(m.date!==day){day=m.date;add(day,true);}
-        add(m.home+' v '+m.away+'\\n'+m.country+' '+m.league+' '+m.time+' UK\\n'+m.pick+' '+m.confidence+'%\\nOver 1.5: '+m.over15+'% | Over 2.5: '+m.over25+'% | Both score: '+m.btts+'%');
+        add(m.home+' v '+m.away+'\\n'+m.country+' '+m.league+' '+m.time+' UK\\n'+m.pick+' '+m.confidence+'%\\nOver 1.5: '+m.over15+'% | Over 2.5: '+m.over25+'% | Both score: '+m.btts+'%'+(m.best?'\\nSTRONG: '+m.best.label+' '+m.best.chance+'% (only worth it if odds are above '+m.best.fairOdds+')':''));
       }
       if(d.skipped.length)add('Not enough data: '+d.skipped.join(', '));
       if(d.problems.length)add('Problem: '+d.problems.join(', '));
