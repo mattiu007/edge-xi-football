@@ -93,6 +93,21 @@ const euroPage = nbaPage
   .replace("add(m.away+' at '", "add(m.league+'\\n'+m.away+' at '")
   .replace("add('Estimates only.", "for(const q of d.tests)add(q.league+' past test: '+q.accuracy+'% of '+q.games+' winners correct (home team always: '+q.home+'%). Rated 70%+: '+q.strongAccuracy+'% of '+q.strong);\n      if(d.problems.length)add('Problem: '+d.problems.join(', '));\n      add('Estimates only.");
 
+// Daily run by Vercel's scheduler, so picks and results do not depend on anyone pressing a button
+async function scheduled(req, res) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers?.authorization !== `Bearer ${secret}`)
+    return res.status(401).json({ ok: false, error: 'Unauthorized' });
+  const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL;
+  if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
+  const sql = neon(connection), report = {};
+  for (const [name, run] of [['football', dailyPredictions], ['nba', nbaPredictions], ['europe', euroPredictions]]) {
+    try { const d = await run(sql); report[name] = { ok: true, picks: d.picks.length, problems: d.problems || [] }; }
+    catch (error) { console.error(`Scheduled ${name} run failed`, error); report[name] = { ok: false, error: error.message }; }
+  }
+  return res.status(Object.values(report).every(r => r.ok) ? 200 : 500).json({ ok: true, report });
+}
+
 async function fill(req, res) {
   const body = req.body || {};
   if (!process.env.EDGE_XI_INGEST_TOKEN || body.token !== process.env.EDGE_XI_INGEST_TOKEN)
@@ -114,6 +129,7 @@ async function fill(req, res) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
+  if (req.method === 'GET' && req.query?.cron === '1') return scheduled(req, res);
   if (req.method === 'POST') return fill(req, res);
   if (req.method === 'GET' && req.query?.euro === '1') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
