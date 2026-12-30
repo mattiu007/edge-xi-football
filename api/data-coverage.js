@@ -1,10 +1,11 @@
 import { neon } from '@neondatabase/serverless';
 import { nbaPredictions } from '../lib/nba-daily.js';
+import { euroPredictions } from '../lib/euro-daily.js';
 
 // Private page: /api/data-coverage?nba=1
 const nbaPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Edge XI NBA</title><body style="font-family:sans-serif;padding:16px">
-<h3>Edge XI</h3><p style="display:flex;gap:20px"><a href="/api/data-coverage?today=1">Football</a><a href="/api/data-coverage?nba=1"><b>NBA</b></a></p><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
+<h3>Edge XI</h3><p style="display:flex;gap:20px"><a href="/api/data-coverage?today=1">Football</a><a href="/api/data-coverage?nba=1"><b>NBA</b></a><a href="/api/data-coverage?euro=1">Europe</a></p><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
 <p><button id="b" style="width:100%;padding:12px">Get NBA predictions</button></p><div id="o"></div>
 <script>
 try{t.value=localStorage.getItem('xi')||''}catch(e){}
@@ -31,7 +32,7 @@ import { dailyPredictions } from '../lib/daily-predictions.js';
 // Private page: /api/data-coverage?today=1
 const todayPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Edge XI picks</title><body style="font-family:sans-serif;padding:16px">
-<h3>Edge XI</h3><p style="display:flex;gap:20px"><a href="/api/data-coverage?today=1"><b>Football</b></a><a href="/api/data-coverage?nba=1">NBA</a></p><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
+<h3>Edge XI</h3><p style="display:flex;gap:20px"><a href="/api/data-coverage?today=1"><b>Football</b></a><a href="/api/data-coverage?nba=1">NBA</a><a href="/api/data-coverage?euro=1">Europe</a></p><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
 <p><button id="b" style="width:100%;padding:12px">Get today's predictions</button></p><div id="o"></div>
 <script>
 try{t.value=localStorage.getItem('xi')||''}catch(e){}
@@ -83,6 +84,15 @@ async function run(write){
 c.onclick=()=>run(false);w.onclick=()=>run(true);
 </script>`;
 
+const euroPage = nbaPage
+  .replace('Edge XI NBA', 'Edge XI Europe')
+  .replace('<b>NBA</b></a>', 'NBA</a>').replace('>Europe</a></p>', '><b>Europe</b></a></p>')
+  .replace('Get NBA predictions', 'Get EuroLeague and EuroCup predictions')
+  .replace("action:'nba'", "action:'euro'")
+  .replace('No NBA games in the next 36 hours.', 'No EuroLeague or EuroCup games in the next 4 days.')
+  .replace("add(m.away+' at '", "add(m.league+'\\n'+m.away+' at '")
+  .replace("add('Estimates only.", "for(const q of d.tests)add(q.league+' past test: '+q.accuracy+'% of '+q.games+' winners correct (home team always: '+q.home+'%). Strong: '+q.strongAccuracy+'% of '+q.strong);\n      if(d.problems.length)add('Problem: '+d.problems.join(', '));\n      add('Estimates only.");
+
 async function fill(req, res) {
   const body = req.body || {};
   if (!process.env.EDGE_XI_INGEST_TOKEN || body.token !== process.env.EDGE_XI_INGEST_TOKEN)
@@ -90,6 +100,7 @@ async function fill(req, res) {
   const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL;
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
   try {
+    if (body.action === 'euro') return res.status(200).json({ ok: true, ...await euroPredictions(neon(connection)) });
     if (body.action === 'nba') return res.status(200).json({ ok: true, ...await nbaPredictions(neon(connection)) });
     if (body.action === 'predict') return res.status(200).json({ ok: true, ...await dailyPredictions(neon(connection)) });
     const report = await fillResultsGap(neon(connection), { code: body.code, season: body.season, write: body.write === true });
@@ -104,6 +115,10 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
   if (req.method === 'POST') return fill(req, res);
+  if (req.method === 'GET' && req.query?.euro === '1') {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(200).send(euroPage);
+  }
   if (req.method === 'GET' && req.query?.nba === '1') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(nbaPage);
