@@ -17,7 +17,11 @@ export default async function handler(req, res) {
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
   if (req.query?.dataset === 'basketball') return basketballDataset(req, res, connection);
   if (req.query?.dataset === 'basketball-readiness') return basketballReadinessDataset(req, res, connection);
-  if (req.query?.dataset === 'football-model') return footballModelDataset(req, res, connection);
+  if (req.query?.dataset === 'football-model') {
+    // recalculating the backtest is expensive: let Vercel serve a copy for an hour
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    return footballModelDataset(req, res, connection);
+  }
   try {
     const sql = neon(connection);
     const [statsRows, fixtureRows, predictionRows, syncRows, sportRows, basketballSummaryRows, basketballPeriodRows, basketballCompetitionRows, basketballTeamRows, basketballMarketStatsRows, modelVersionRows] = await Promise.all([

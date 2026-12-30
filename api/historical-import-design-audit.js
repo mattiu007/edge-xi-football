@@ -982,6 +982,9 @@ async function basketballSeasonImportHandler(sql, sportId, body, res) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
+  // source inspections call outside services without a login, so they are closed in Production
+  if (req.query?.source_audit && process.env.VERCEL_ENV === 'production')
+    return res.status(403).json({ ok: false, error: 'Source audits are Preview-only.' });
   if (req.method === 'GET' && req.query?.source_audit === 'parquet-sample') {
     try {
       const [fixturesFile,teamsFile,catalogueFile]=await Promise.all([

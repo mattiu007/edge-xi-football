@@ -18,10 +18,10 @@ b.onclick=async()=>{
     if(!d.ok){add(d.error);}else{
       try{localStorage.setItem('xi',t.value)}catch(e){}
       const x=d.record;
-      add('Record so far\\nAll winners: '+x.won+' won, '+x.lost+' lost\\nStrong (70%+): '+x.strong_won+' won, '+x.strong_lost+' lost',true);
+      add('Record so far\\nAll winners: '+x.won+' won, '+x.lost+' lost\\nPicks rated 70%+: '+x.strong_won+' won, '+x.strong_lost+' lost',true);
       if(!d.picks.length)add('No NBA games in the next 36 hours.');
-      for(const m of d.picks)add(m.away+' at '+m.home+'\\n'+m.time+' (Nigeria)\\nWinner: '+m.pick+' '+m.chance+'%'+(m.chance>=70?' STRONG':'')+'\\n'+m.pick+' to win by about '+m.margin+' points'+'\\nExpected total: '+m.total+'\\nTeam totals: '+m.home+' '+m.homePoints+', '+m.away+' '+m.awayPoints+(m.tired.length?'\\nPlayed yesterday: '+m.tired.join(', '):''));
-      add('Estimates only. Injuries and rested players are not counted.');
+      for(const m of d.picks)add(m.away+' at '+m.home+'\\n'+m.time+' (Nigeria)\\nWinner: '+m.pick+' '+m.chance+'%'+'\\n'+m.pick+' to win by about '+m.margin+' points'+'\\nExpected total: '+m.total+'\\nTeam totals: '+m.home+' '+m.homePoints+', '+m.away+' '+m.awayPoints+(m.tired.length?'\\nPlayed yesterday: '+m.tired.join(', '):''));
+      add('Research only: not a recommendation. Injuries and rested players are not counted.');
     }
   }catch(e){o.textContent=e.message;}
   b.disabled=false;
@@ -46,15 +46,15 @@ b.onclick=async()=>{
       try{localStorage.setItem('xi',t.value)}catch(e){}
       if(!d.picks.length)add('No listed matches from '+d.dates[0]+' to '+d.dates.at(-1)+'.');
       const r_=d.record;
-      add('Record so far\\nStrong picks: '+r_.best_won+' won, '+r_.best_lost+' lost\\nResult picks: '+r_.result_won+' won, '+r_.result_lost+' lost',true);
+      add('Record so far\\nResult picks: '+r_.result_won+' won, '+r_.result_lost+' lost',true);
       let day='';
       for(const m of d.picks){
         if(m.date!==day){day=m.date;add(day,true);}
-        add(m.home+' v '+m.away+'\\n'+m.country+' '+m.league+' '+m.time+' UK\\n'+m.pick+' '+m.confidence+'%\\nOver 1.5: '+m.over15+'% | Over 2.5: '+m.over25+'% | Both score: '+m.btts+'%'+(m.best?'\\nSTRONG: '+m.best.label+' '+m.best.chance+'% (only worth it if odds are above '+m.best.fairOdds+')':''));
+        add(m.home+' v '+m.away+'\\n'+m.country+' '+m.league+' '+m.time+' UK\\n'+m.pick+' '+m.confidence+'%\\nOver 1.5: '+m.over15+'% | Over 2.5: '+m.over25+'% | Both score: '+m.btts+'%');
       }
       if(d.skipped.length)add('Not enough data: '+d.skipped.join(', '));
       if(d.problems.length)add('Problem: '+d.problems.join(', '));
-      add('Estimates only, not guarantees.');
+      add('Research only: not a recommendation.');
     }
   }catch(e){o.textContent=e.message;}
   b.disabled=false;
@@ -91,7 +91,7 @@ const euroPage = nbaPage
   .replace("action:'nba'", "action:'euro'")
   .replace('No NBA games in the next 36 hours.', 'No EuroLeague or EuroCup games in the next 4 days.')
   .replace("add(m.away+' at '", "add(m.league+'\\n'+m.away+' at '")
-  .replace("add('Estimates only.", "for(const q of d.tests)add(q.league+' past test: '+q.accuracy+'% of '+q.games+' winners correct (home team always: '+q.home+'%). Strong: '+q.strongAccuracy+'% of '+q.strong);\n      if(d.problems.length)add('Problem: '+d.problems.join(', '));\n      add('Estimates only.");
+  .replace("add('Estimates only.", "for(const q of d.tests)add(q.league+' past test: '+q.accuracy+'% of '+q.games+' winners correct (home team always: '+q.home+'%). Rated 70%+: '+q.strongAccuracy+'% of '+q.strong);\n      if(d.problems.length)add('Problem: '+d.problems.join(', '));\n      add('Estimates only.");
 
 async function fill(req, res) {
   const body = req.body || {};
