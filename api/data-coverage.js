@@ -1,4 +1,31 @@
 import { neon } from '@neondatabase/serverless';
+import { nbaPredictions } from '../lib/nba-daily.js';
+
+// Private page: /api/data-coverage?nba=1
+const nbaPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edge XI NBA</title><body style="font-family:sans-serif;padding:16px">
+<h3>Edge XI: NBA</h3><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
+<p><button id="b" style="width:100%;padding:12px">Get NBA predictions</button></p><div id="o"></div>
+<script>
+try{t.value=localStorage.getItem('xi')||''}catch(e){}
+const add=(text,bold)=>{const p=document.createElement('p');p.textContent=text;p.style.whiteSpace='pre-line';if(bold)p.style.fontWeight='bold';o.appendChild(p)};
+b.onclick=async()=>{
+  o.textContent='Working...';b.disabled=true;
+  try{
+    const r=await fetch('/api/data-coverage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'nba',token:t.value})});
+    const d=await r.json();o.textContent='';
+    if(!d.ok){add(d.error);}else{
+      try{localStorage.setItem('xi',t.value)}catch(e){}
+      const x=d.record;
+      add('Record so far\\nAll winners: '+x.won+' won, '+x.lost+' lost\\nStrong (70%+): '+x.strong_won+' won, '+x.strong_lost+' lost',true);
+      if(!d.picks.length)add('No NBA games in the next 36 hours.');
+      for(const m of d.picks)add(m.away+' at '+m.home+'\\n'+m.time+' (Nigeria)\\nWinner: '+m.pick+' '+m.chance+'%'+(m.chance>=70?' STRONG':'')+'\\nExpected margin: '+m.margin+'\\nExpected total: '+m.total+'\\nTeam totals: '+m.home+' '+m.homePoints+', '+m.away+' '+m.awayPoints+(m.tired.length?'\\nPlayed yesterday: '+m.tired.join(', '):''));
+      add('Estimates only. Injuries and rested players are not counted.');
+    }
+  }catch(e){o.textContent=e.message;}
+  b.disabled=false;
+};
+</script>`;
 import { dailyPredictions } from '../lib/daily-predictions.js';
 
 // Private page: /api/data-coverage?today=1
@@ -63,6 +90,7 @@ async function fill(req, res) {
   const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL;
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
   try {
+    if (body.action === 'nba') return res.status(200).json({ ok: true, ...await nbaPredictions(neon(connection)) });
     if (body.action === 'predict') return res.status(200).json({ ok: true, ...await dailyPredictions(neon(connection)) });
     const report = await fillResultsGap(neon(connection), { code: body.code, season: body.season, write: body.write === true });
     return res.status(200).json({ ok: true, ...report });
@@ -76,6 +104,10 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
   if (req.method === 'POST') return fill(req, res);
+  if (req.method === 'GET' && req.query?.nba === '1') {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(200).send(nbaPage);
+  }
   if (req.method === 'GET' && req.query?.today === '1') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(todayPage);
