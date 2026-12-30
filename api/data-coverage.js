@@ -4,7 +4,7 @@ import { nbaPredictions } from '../lib/nba-daily.js';
 // Private page: /api/data-coverage?nba=1
 const nbaPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Edge XI NBA</title><body style="font-family:sans-serif;padding:16px">
-<h3>Edge XI: NBA</h3><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
+<h3>Edge XI</h3><p style="display:flex;gap:20px"><a href="/api/data-coverage?today=1">Football</a><a href="/api/data-coverage?nba=1"><b>NBA</b></a></p><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
 <p><button id="b" style="width:100%;padding:12px">Get NBA predictions</button></p><div id="o"></div>
 <script>
 try{t.value=localStorage.getItem('xi')||''}catch(e){}
@@ -31,7 +31,7 @@ import { dailyPredictions } from '../lib/daily-predictions.js';
 // Private page: /api/data-coverage?today=1
 const todayPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Edge XI picks</title><body style="font-family:sans-serif;padding:16px">
-<h3>Edge XI</h3><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
+<h3>Edge XI</h3><p style="display:flex;gap:20px"><a href="/api/data-coverage?today=1"><b>Football</b></a><a href="/api/data-coverage?nba=1">NBA</a></p><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
 <p><button id="b" style="width:100%;padding:12px">Get today's predictions</button></p><div id="o"></div>
 <script>
 try{t.value=localStorage.getItem('xi')||''}catch(e){}
