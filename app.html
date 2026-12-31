@@ -16,9 +16,13 @@ nav button{font-size:13px;flex:1;border:0;border-radius:0;background:none;color:
 .bar{height:6px;background:#27344d;border-radius:9px;margin:8px 0}.bar i{display:block;height:6px;background:#38e08a;border-radius:9px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{background:#0b1220;border-radius:8px;padding:4px 8px;font-size:13px}
 select,input{width:100%;margin-top:10px}
-.filters{display:grid;gap:6px}.filters select{margin:0}.final{font-weight:700;margin-bottom:4px}
-.mk{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-top:1px solid #27344d;padding:8px 0;font-size:14px}.good{color:#38e08a}.bad{color:#ff7b7b}
-summary{padding:12px 0;font-weight:700}
+.bar-chips{display:flex;gap:6px;overflow-x:auto;margin:6px 0;scrollbar-width:none}.bar-chips button{white-space:nowrap;padding:6px 12px;border-radius:99px;font-size:13px}
+.bar-chips button.on{background:#38e08a;color:#06210f;font-weight:700}.score-line{font-size:18px;font-weight:800;margin:10px 0 2px}
+.day{font-size:12px;color:#8b97ad;text-transform:uppercase;margin:14px 0 4px}
+.match{border-bottom:1px solid #27344d}.match summary{display:flex;gap:10px;align-items:center;list-style:none;padding:8px 0;font-weight:400}.match summary::-webkit-details-marker{display:none}
+.names{flex:1;min-width:0;font-size:14px}.line{display:flex;justify-content:space-between;gap:8px}.line span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tip{width:74px;text-align:center;border-radius:8px;padding:5px 0;font-size:13px;font-weight:700;background:#141d30}.tip.win{background:#14432b;color:#38e08a}.tip.loss{background:#4a1d24;color:#ff7b7b}.tip.wait{color:#8b97ad}
+.mk{display:grid;grid-template-columns:34% 1fr auto;gap:8px;padding:5px 0 5px 8px;font-size:13px}.good{color:#38e08a}.bad{color:#ff7b7b}
 </style></head><body><main>
 <header><h1>Edge <b>XI</b></h1><button class="go" id="refresh">Update picks</button></header>
 <p class="muted">Research only: model estimates, not approved recommendations.</p><p class="muted" id="status"></p><div id="view"></div>
@@ -86,38 +90,49 @@ function matches(h){
   return true;
 }
 
-function outcomeCard(h){
-  const c=el('div','card'),score=h.score?h.score.replace('-','–'):null;
-  c.append(el('div','muted',h.league+' · '+new Date(h.date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short'})),el('div','teams',h.home+' v '+h.away),
-    el('div',score?'final':'muted',score?'Final: '+h.home+' '+score+' '+h.away:'Waiting for result'));
+const openRows=new Set();
+const shortDay=d=>d===lagosDay(Date.now())?'Today':d===lagosDay(Date.now()-864e5)?'Yesterday':new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+
+function matchRow(h){
+  const id=h.sport+h.date+h.home+h.away,box=el('details','match'),top=el('summary');
+  box.open=openRows.has(id);box.ontoggle=()=>box.open?openRows.add(id):openRows.delete(id);
+  const score=h.score?h.score.split('-'):['',''],teams=el('div','names');
+  [h.home,h.away].forEach((n,i)=>{const line=el('div','line');line.append(el('span',null,n),el('b',null,score[i]));teams.append(line)});
+  const tip=h.pick===h.home?'1':h.pick===h.away?'2':h.pick===h.home+' win'?'1':h.pick===h.away+' win'?'2':'X';
+  const badge=el('div','tip '+(h.won==null?'wait':h.won?'win':'loss'),tip+' · '+h.chance+'%');
+  top.append(teams,badge);box.append(top);
   for(const m of h.markets){
     const row=el('div','mk');
-    const said=el('div');said.append(el('div','muted',m.market),el('div',null,m.said+(m.chance!=null?', '+m.chance+'%':'')));
-    const got=el('div',m.ok==null?'muted':m.ok?'good':'bad',m.happened==null?'—':(m.ok==null?'':m.ok?'✅ ':'❌ ')+m.happened);
-    row.append(said,got);c.append(row);
+    row.append(el('span','muted',m.market),el('span',null,m.said.replace('Expected ','Exp. ')+(m.chance!=null?' '+m.chance+'%':'')),
+      el('span',m.ok==null?'muted':m.ok?'good':'bad',m.ok!=null?(m.ok?'✓':'✗'):m.happened?m.happened.split(',')[0]:'–'));
+    box.append(row);
   }
-  return c;
+  return box;
+}
+
+function chips(view,key,options,labels){
+  const bar=el('div','bar-chips');
+  options.forEach((n,i)=>{const c=el('button',filter[key]===n?'on':'',labels?labels[i]:n);c.onclick=()=>{filter[key]=n;render()};bar.append(c)});
+  view.append(bar);
 }
 
 function recordView(view){
-  const bar=el('div','filters');
-  for(const [key,options] of Object.entries(FILTERS)){
-    const s=el('select');for(const n of options){const o=el('option',null,key==='status'&&n==='All'?'Any status':key==='date'&&n==='All'?'Any date':n==='All'?'All sports':n);o.value=n;s.append(o)}
-    s.value=filter[key];s.onchange=()=>{filter[key]=s.value;render()};bar.append(s);
+  chips(view,'sport',FILTERS.sport,['All','Top','Football','NBA','EuroLeague','EuroCup','NBL']);
+  chips(view,'status',FILTERS.status);
+  chips(view,'date',FILTERS.date,['Any date','Today','Yesterday','7 days']);
+  if(historyError)view.append(el('div','muted','Could not load records: '+historyError));
+  if(!history){if(!historyError)view.append(el('div','muted','Loading records...'));return}
+  const list=history.filter(matches),done=list.filter(h=>h.won!=null),won=done.filter(h=>h.won).length;
+  view.append(el('div','score-line',done.length?won+' won · '+(done.length-won)+' lost · '+Math.round(100*won/done.length)+'%':'Nothing finished yet'));
+  view.append(el('div','muted','1 = home, X = draw, 2 = away. Tap a match for all markets.'));
+  // finished days newest first, then upcoming days soonest first
+  const groups=[...done,...list.filter(h=>h.won==null).reverse()];let last='';
+  for(const h of groups){
+    const head=(h.won==null?'Waiting · ':'')+shortDay(h.date);
+    if(head!==last)view.append(el('div','day',head));
+    last=head;view.append(matchRow(h));
   }
-  view.append(bar);
-  if(historyError)view.append(el('div','card','Could not load records: '+historyError));
-  if(!history){if(!historyError)view.append(el('div','card','Loading records...'));return}
-  const list=history.filter(matches),totals={};
-  for(const h of list)for(const m of h.markets)if(m.ok!=null){const t=totals[m.market]??=[0,0];t[m.ok?0:1]++}
-  const sum=el('div','card');sum.append(el('div','teams','Scorecard for these filters'));
-  for(const [name,[w,l]] of Object.entries(totals))sum.append(el('div',null,(name==='Result'?'Football result':name)+': '+w+' won, '+l+' lost ('+Math.round(100*w/(w+l))+'%)'));
-  if(!Object.keys(totals).length)sum.append(el('div','muted','Nothing finished yet.'));
-  view.append(sum);
-  const finished=list.filter(h=>h.won!=null),waiting=list.filter(h=>h.won==null).reverse();
-  if(finished.length)view.append(el('h3',null,'Finished ('+finished.length+')'),...finished.map(outcomeCard));
-  if(waiting.length){const box=el('details');box.open=!finished.length;box.append(el('summary',null,'Waiting ('+waiting.length+')'),...waiting.map(outcomeCard));view.append(box)}
-  if(!list.length)view.append(el('div','card','No picks match these filters.'));
+  if(!list.length)view.append(el('div','muted','No picks match these filters.'));
 }
 
 function render(){
