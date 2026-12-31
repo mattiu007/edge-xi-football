@@ -23,9 +23,11 @@ select,input{width:100%;margin-top:10px}
 .names{flex:1;min-width:0;font-size:14px}.line{display:flex;justify-content:space-between;gap:8px}.line span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tip{width:74px;text-align:center;border-radius:8px;padding:5px 0;font-size:13px;font-weight:700;background:#141d30}.tip.win{background:#14432b;color:#38e08a}.tip.loss{background:#4a1d24;color:#ff7b7b}.tip.wait{color:#8b97ad}
 .mk{display:grid;grid-template-columns:34% 1fr auto;gap:8px;padding:5px 0 5px 8px;font-size:13px}.good{color:#38e08a}.bad{color:#ff7b7b}
+.actions{display:flex;gap:8px}.two{display:flex;gap:8px}.two select{margin:4px 0;padding:6px 10px;font-size:13px;flex:1}
+.link{display:block;color:inherit;text-decoration:none}
 </style></head><body><main>
-<header><h1>Edge <b>XI</b></h1><button class="go" id="refresh">Update picks</button></header>
-<p class="muted">Research only: model estimates, not approved recommendations.</p><p class="muted" id="status"></p><div id="view"></div>
+<header><h1>Edge <b>XI</b></h1><div class="actions"><button class="go" id="refresh">Update</button><button id="menu" aria-label="Menu">☰</button></div></header>
+<p class="muted">Research only: not recommendations.</p><p class="muted" id="status"></p><div id="view"></div>
 </main><nav id="nav"></nav>
 <script>
 const SPORTS={predict:'Football',nba:'NBA',euro:'Europe + NBL'};
@@ -118,13 +120,16 @@ function chips(view,key,options,labels){
 
 function recordView(view){
   chips(view,'sport',FILTERS.sport,['All','Top','Football','NBA','EuroLeague','EuroCup','NBL']);
-  chips(view,'status',FILTERS.status);
-  chips(view,'date',FILTERS.date,['Any date','Today','Yesterday','7 days']);
+  const two=el('div','two');
+  for(const [key,any] of [['status','Any status'],['date','Any date']]){
+    const s=el('select');for(const n of FILTERS[key]){const o=el('option',null,n==='All'?any:n);o.value=n;s.append(o)}
+    s.value=filter[key];s.onchange=()=>{filter[key]=s.value;render()};two.append(s);
+  }
+  view.append(two);
   if(historyError)view.append(el('div','muted','Could not load records: '+historyError));
   if(!history){if(!historyError)view.append(el('div','muted','Loading records...'));return}
   const list=history.filter(matches),done=list.filter(h=>h.won!=null),won=done.filter(h=>h.won).length;
   view.append(el('div','score-line',done.length?won+' won · '+(done.length-won)+' lost · '+Math.round(100*won/done.length)+'%':'Nothing finished yet'));
-  view.append(el('div','muted','1 = home, X = draw, 2 = away. Tap a match for all markets.'));
   // finished days newest first, then upcoming days soonest first
   const groups=[...done,...list.filter(h=>h.won==null).reverse()];let last='';
   for(const h of groups){
@@ -133,6 +138,19 @@ function recordView(view){
     last=head;view.append(matchRow(h));
   }
   if(!list.length)view.append(el('div','muted','No picks match these filters.'));
+}
+
+function menuView(view){
+  const help=el('div','card');
+  help.append(el('div','teams','Reading the tags'),el('div',null,'1 = home, X = draw, 2 = away'),el('div',null,'Green = won, red = lost, grey = waiting'),el('div',null,'Top = winner or result rated 70% or higher'));
+  const tests=el('div','card');tests.append(el('div','teams','Past tests'));
+  const all=Object.values(data).flatMap(d=>d.tests||[]);
+  for(const t of all)tests.append(el('div','muted',t.league+': '+t.accuracy+'% of '+t.games+' (home team always: '+t.home+'%), rated 70%+ '+t.strongAccuracy+'% of '+t.strong));
+  if(!all.length)tests.append(el('div','muted','Tap Update to load them.'));
+  const link=el('a','card link','Open full dashboard');link.href='/';
+  const out=el('button',null,'Log out on this phone');
+  out.onclick=()=>{token='';data={};history=null;for(const k of ['xi','xi-data','xi-at'])write(k,'');$('status').textContent='';tab='home';render()};
+  view.append(help,tests,link,out);
 }
 
 function render(){
@@ -145,6 +163,7 @@ function render(){
     save.onclick=()=>{token=input.value.trim();if(token){write('xi',token);update()}};
     c.append(el('div','teams','Enter your password once'),input,save);view.append(c);return;
   }
+  if(tab==='menu')return menuView(view);
   if(tab==='record')return recordView(view);
   let list=tab==='home'?Object.keys(SPORTS).flatMap(games).filter(g=>g.chance>=65).sort((a,b)=>b.chance-a.chance):games(tab).sort((a,b)=>a.start-b.start);
   if(tab!=='home'){
@@ -179,6 +198,7 @@ async function update(){
   $('status').textContent=problems.length?problems.join(' · '):'Updated '+when(Date.now());render();
 }
 $('refresh').onclick=update;
+$('menu').onclick=()=>{tab=tab==='menu'?'home':'menu';render()};
 if(read('xi-at',''))$('status').textContent='Last updated '+when(Number(read('xi-at')));
 update();
 </script></body></html>
