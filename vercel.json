@@ -6,5 +6,11 @@
       "source": "/api/health",
       "destination": "/api/overview?dataset=health"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/data-coverage?cron=1",
+      "schedule": "0 11 * * *"
+    }
   ]
 }

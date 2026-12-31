@@ -1,11 +1,12 @@
 import { neon } from '@neondatabase/serverless';
+import { pickHistory } from '../lib/settlement.js';
 import { nbaPredictions } from '../lib/nba-daily.js';
 import { euroPredictions } from '../lib/euro-daily.js';
 
 // Private page: /api/data-coverage?nba=1
 const nbaPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Edge XI NBA</title><body style="font-family:sans-serif;padding:16px">
-<h3>Edge XI</h3><p style="display:flex;gap:20px"><a href="/api/data-coverage?today=1">Football</a><a href="/api/data-coverage?nba=1"><b>NBA</b></a><a href="/api/data-coverage?euro=1">Europe</a></p><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
+<h3>Edge XI</h3><p style="display:flex;gap:20px"><a href="/api/data-coverage?today=1">Football</a><a href="/api/data-coverage?nba=1"><b>NBA</b></a><a href="/api/data-coverage?euro=1">Europe &amp; NBL</a></p><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
 <p><button id="b" style="width:100%;padding:12px">Get NBA predictions</button></p><div id="o"></div>
 <script>
 try{t.value=localStorage.getItem('xi')||''}catch(e){}
@@ -32,7 +33,7 @@ import { dailyPredictions } from '../lib/daily-predictions.js';
 // Private page: /api/data-coverage?today=1
 const todayPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Edge XI picks</title><body style="font-family:sans-serif;padding:16px">
-<h3>Edge XI</h3><p style="display:flex;gap:20px"><a href="/api/data-coverage?today=1"><b>Football</b></a><a href="/api/data-coverage?nba=1">NBA</a><a href="/api/data-coverage?euro=1">Europe</a></p><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
+<h3>Edge XI</h3><p style="display:flex;gap:20px"><a href="/api/data-coverage?today=1"><b>Football</b></a><a href="/api/data-coverage?nba=1">NBA</a><a href="/api/data-coverage?euro=1">Europe &amp; NBL</a></p><input id="t" type="password" placeholder="Your password" style="width:100%;padding:10px">
 <p><button id="b" style="width:100%;padding:12px">Get today's predictions</button></p><div id="o"></div>
 <script>
 try{t.value=localStorage.getItem('xi')||''}catch(e){}
@@ -86,12 +87,27 @@ c.onclick=()=>run(false);w.onclick=()=>run(true);
 
 const euroPage = nbaPage
   .replace('Edge XI NBA', 'Edge XI Europe')
-  .replace('<b>NBA</b></a>', 'NBA</a>').replace('>Europe</a></p>', '><b>Europe</b></a></p>')
+  .replace('<b>NBA</b></a>', 'NBA</a>').replace('>Europe &amp; NBL</a></p>', '><b>Europe &amp; NBL</b></a></p>')
   .replace('Get NBA predictions', 'Get EuroLeague and EuroCup predictions')
   .replace("action:'nba'", "action:'euro'")
   .replace('No NBA games in the next 36 hours.', 'No EuroLeague or EuroCup games in the next 4 days.')
   .replace("add(m.away+' at '", "add(m.league+'\\n'+m.away+' at '")
   .replace("add('Estimates only.", "for(const q of d.tests)add(q.league+' past test: '+q.accuracy+'% of '+q.games+' winners correct (home team always: '+q.home+'%). Rated 70%+: '+q.strongAccuracy+'% of '+q.strong);\n      if(d.problems.length)add('Problem: '+d.problems.join(', '));\n      add('Estimates only.");
+
+// Daily run by Vercel's scheduler, so picks and results do not depend on anyone pressing a button
+async function scheduled(req, res) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers?.authorization !== `Bearer ${secret}`)
+    return res.status(401).json({ ok: false, error: 'Unauthorized' });
+  const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL;
+  if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
+  const sql = neon(connection), report = {};
+  for (const [name, run] of [['football', dailyPredictions], ['nba', nbaPredictions], ['europe', euroPredictions]]) {
+    try { const d = await run(sql); report[name] = { ok: true, picks: d.picks.length, problems: d.problems || [] }; }
+    catch (error) { console.error(`Scheduled ${name} run failed`, error); report[name] = { ok: false, error: error.message }; }
+  }
+  return res.status(Object.values(report).every(r => r.ok) ? 200 : 500).json({ ok: true, report });
+}
 
 async function fill(req, res) {
   const body = req.body || {};
@@ -100,6 +116,7 @@ async function fill(req, res) {
   const connection = process.env.POSTGRES_URL || process.env.DATABASE_URL;
   if (!connection) return res.status(503).json({ ok: false, error: 'Database connection is not configured' });
   try {
+    if (body.action === 'history') return res.status(200).json({ ok: true, history: await pickHistory(neon(connection)) });
     if (body.action === 'euro') return res.status(200).json({ ok: true, ...await euroPredictions(neon(connection)) });
     if (body.action === 'nba') return res.status(200).json({ ok: true, ...await nbaPredictions(neon(connection)) });
     if (body.action === 'predict') return res.status(200).json({ ok: true, ...await dailyPredictions(neon(connection)) });
@@ -114,6 +131,7 @@ async function fill(req, res) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
+  if (req.method === 'GET' && req.query?.cron === '1') return scheduled(req, res);
   if (req.method === 'POST') return fill(req, res);
   if (req.method === 'GET' && req.query?.euro === '1') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
