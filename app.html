@@ -26,6 +26,7 @@ select,input{width:100%;margin-top:10px}
 .seg{display:flex;background:#141d30;border-radius:12px;padding:3px;margin:8px 0}.seg button{flex:1;border:0;background:none;padding:8px}.seg button.on{background:#27344d;font-weight:700}
 .time{width:40px;font-size:12px;color:#8b97ad}.tip.high{color:#38e08a}.more{padding:0 0 10px 50px}.one{margin:4px 0;font-size:13px;padding:6px 10px}
 .stat{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px}details.card summary{padding:0}details.card[open] summary{margin-bottom:8px}
+.seg[hidden]{display:none}.item{display:flex;justify-content:space-between;width:100%;border:0;border-bottom:1px solid #27344d;border-radius:0;background:none;padding:16px 4px;text-align:left}.back{border:0;background:none;padding:6px 0;color:#38e08a}h2{font-size:18px;margin:6px 0 10px}
 </style></head><body><main>
 <header><h1>Edge <b>XI</b></h1><div class="actions"><button class="go" id="refresh">Update</button><button id="menu" aria-label="Menu">☰</button></div></header>
 <p class="muted">Research only: not recommendations.</p><p class="muted" id="status"></p><div class="seg" id="seg"></div><div id="view"></div>
@@ -171,26 +172,21 @@ function recordView(view){
   if(!list.length)view.append(el('div','muted','No picks match these filters.'));
 }
 
-const openSections=new Set();
-function section(title,...rows){
-  const d=el('details','card');d.open=openSections.has(title);
-  d.ontoggle=()=>d.open?openSections.add(title):openSections.delete(title);
-  d.append(el('summary',null,title),...rows);return d;
-}
+let page='',period='All time';
 const line=(left,right,cls)=>{const r=el('div','stat');r.append(el('span',null,left),el('span',cls||'',right));return r};
 const rate=(w,n)=>n?w+' of '+n+' ('+Math.round(100*w/n)+'%)':'–';
 
 function performance(){
+  const bar=el('div','bar-chips');
+  for(const n of ['Last 7 days','All time']){const c=el('button',period===n?'on':'',n);c.onclick=()=>{period=n;render()};bar.append(c)}
   const since=lagosDay(Date.now()-7*864e5),rows=new Map();
   for(const h of history)for(const m of h.markets){
-    if(m.ok==null)continue;
-    const key=h.group+' · '+m.market,t=rows.get(key)||[0,0,0,0];
-    t[1]++;if(m.ok)t[0]++;
-    if(h.date>since){t[3]++;if(m.ok)t[2]++}
-    rows.set(key,t);
+    if(m.ok==null||(period==='Last 7 days'&&h.date<=since))continue;
+    const t=rows.get(h.group)||new Map(),v=t.get(m.market)||[0,0];
+    v[1]++;if(m.ok)v[0]++;t.set(m.market,v);rows.set(h.group,t);
   }
-  if(!rows.size)return [el('div','muted','Nothing finished yet.')];
-  return [...rows].sort().flatMap(([name,[w,n,w7,n7]])=>[el('div','day',name),line('Last 7 days',rate(w7,n7)),line('All time',rate(w,n))]);
+  if(!rows.size)return [bar,el('div','muted','Nothing finished yet.')];
+  return [bar,...[...rows].map(([group,t])=>{const c=el('div','card');c.append(el('div','teams',group),...[...t].map(([m,[w,n]])=>line(m,rate(w,n))));return c})];
 }
 
 // Winner or result picks only. A league is judged once it has 20 finished picks.
@@ -225,21 +221,31 @@ function systemStatus(){
   return out;
 }
 
+const PAGES={
+  'Performance':()=>history?performance():[el('div','muted',historyError||'Loading...')],
+  'League reliability':()=>history?reliability():[el('div','muted',historyError||'Loading...')],
+  'System status':()=>systemStatus(),
+  'Reading the tags':()=>['1 = home, X = draw, 2 = away','Green = won, red = lost, grey = waiting','Top = winner or result rated 70% or higher'].map(t=>el('p',null,t))
+};
+
+function menuRow(label,go){
+  const b=el('button','item');b.append(el('span',null,label),el('span','muted','›'));b.onclick=go;return b;
+}
+
 function menuView(view){
-  const loading=()=>[el('div','muted',historyError||'Loading...')];
-  view.append(section('Performance',...(history?performance():loading())),
-    section('League reliability',...(history?reliability():loading())),
-    section('System status',...systemStatus()),
-    section('Reading the tags',el('div',null,'1 = home, X = draw, 2 = away'),el('div',null,'Green = won, red = lost, grey = waiting'),el('div',null,'Top = winner or result rated 70% or higher')));
-  const link=el('a','card link','Open full dashboard');link.href='/';
-  const out=el('button',null,'Log out on this phone');
-  out.onclick=()=>{token='';data={};history=null;for(const k of ['xi','xi-data','xi-at'])write(k,'');$('status').textContent='';tab='home';render()};
-  view.append(link,out);
+  if(page){
+    const back=el('button','back','‹ Menu');back.onclick=()=>{page='';render()};
+    view.append(back,el('h2',null,page),...PAGES[page]());return;
+  }
+  for(const name of Object.keys(PAGES))view.append(menuRow(name,()=>{page=name;render()}));
+  view.append(menuRow('Full dashboard',()=>{location.href='/'}),
+    menuRow('Log out',()=>{token='';data={};history=null;for(const k of ['xi','xi-data','xi-at'])write(k,'');$('status').textContent='';tab='home';render()}));
 }
 
 function render(){
   if((tab==='record'||tab==='menu')&&!history&&!historyError&&token&&!busy)loadHistory();
   $('seg').replaceChildren(...[['home','Picks'],['record','Record']].map(([k,v])=>{const b=el('button',k===tab?'on':'',v);b.onclick=()=>{tab=k;if(k==='record'){history=null;historyError=''}render()};return b}));
+  $('seg').hidden=tab==='menu';
   const view=$('view');view.replaceChildren();$('refresh').disabled=busy;
   if(!token){
     const c=el('div','card'),input=el('input'),save=el('button','go','Unlock');
@@ -272,7 +278,7 @@ async function update(){
   $('status').textContent=problems.length?problems.join(' · '):'Updated '+when(Date.now());render();
 }
 $('refresh').onclick=update;
-$('menu').onclick=()=>{tab=tab==='menu'?'home':'menu';render()};
+$('menu').onclick=()=>{tab=tab==='menu'?'home':'menu';page='';render()};
 if(read('xi-at',''))$('status').textContent='Last updated '+when(Number(read('xi-at')));
 update();
 </script></body></html>
