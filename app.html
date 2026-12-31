@@ -9,7 +9,7 @@ header{display:flex;justify-content:space-between;align-items:center}h1{margin:0
 button,select,input{font:inherit;color:inherit;border:1px solid #27344d;border-radius:12px;background:#141d30;padding:10px 14px}
 .go{background:#38e08a;color:#06210f;border:0;font-weight:700}.go:disabled{opacity:.5}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0f182a;border-top:1px solid #27344d;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;border:0;border-radius:0;background:none;color:#8b97ad;padding:14px 2px}nav button.on{color:#38e08a;font-weight:700}
+nav button{font-size:13px;flex:1;border:0;border-radius:0;background:none;color:#8b97ad;padding:14px 2px}nav button.on{color:#38e08a;font-weight:700}
 .card{background:#141d30;border:1px solid #27344d;border-radius:16px;padding:14px;margin:10px 0}
 .strong{border-color:#38e08a}.muted{color:#8b97ad;font-size:13px}.teams{font-weight:700;margin:6px 0}
 .pick{display:flex;justify-content:space-between;gap:10px;align-items:center}.pct{font-size:22px;font-weight:800;color:#38e08a}
@@ -21,8 +21,8 @@ select,input{width:100%;margin-top:10px}
 <p class="muted">Research only: model estimates, not approved recommendations.</p><p class="muted" id="status"></p><div id="view"></div>
 </main><nav id="nav"></nav>
 <script>
-const SPORTS={predict:'Football',nba:'NBA',euro:'Europe'};
-const TABS={home:'⭐ Top',predict:'⚽ Football',nba:'🏀 NBA',euro:'🏀 Europe',record:'📈 Record'};
+const SPORTS={predict:'Football',nba:'NBA',euro:'Europe + NBL'};
+const TABS={home:'⭐ Top',predict:'⚽ Football',nba:'🏀 NBA',euro:'🏀 EU/NBL',record:'📈 Record'};
 const $=id=>document.getElementById(id);
 const read=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}};
 const write=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -73,6 +73,21 @@ function recordView(view){
   }
 }
 
+async function loadHistory(view){
+  try{
+    const r=await fetch('/api/data-coverage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'history',token})});
+    const d=await r.json();if(!d.ok)throw new Error(d.error);
+    view.append(el('h3',null,'Every saved pick'));
+    if(!d.history.length)view.append(el('div','muted','Nothing saved yet.'));
+    for(const h of d.history){
+      const c=el('div','card');
+      c.append(el('div','muted',h.league+' · '+h.date+' · saved '+when(h.saved)),el('div','teams',h.home+' v '+h.away),
+        el('div',null,h.pick+' · '+h.chance+'%'),el('div','muted',h.won==null?'Waiting for result':(h.won?'✅ Won':'❌ Lost')+' · home-away '+h.score));
+      view.append(c);
+    }
+  }catch(e){view.append(el('div','muted','History: '+e.message))}
+}
+
 function render(){
   $('nav').replaceChildren(...Object.entries(TABS).map(([k,v])=>{const b=el('button',k===tab?'on':'',v);b.onclick=()=>{tab=k;league='';render()};return b}));
   const view=$('view');view.replaceChildren();$('refresh').disabled=busy;
@@ -82,7 +97,7 @@ function render(){
     save.onclick=()=>{token=input.value.trim();if(token){write('xi',token);update()}};
     c.append(el('div','teams','Enter your password once'),input,save);view.append(c);return;
   }
-  if(tab==='record')return recordView(view);
+  if(tab==='record'){recordView(view);return loadHistory(view)}
   let list=tab==='home'?Object.keys(SPORTS).flatMap(games).filter(g=>g.chance>=65).sort((a,b)=>b.chance-a.chance):games(tab).sort((a,b)=>a.start-b.start);
   if(tab!=='home'){
     const names=[...new Set(list.map(g=>g.league))].sort();

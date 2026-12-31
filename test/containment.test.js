@@ -41,3 +41,17 @@ test('merged club spellings still match the source files', async () => {
   assert.equal(matchTeam('Kidderminster', [{ id: 1, name: 'Kidderminster Harriers' }]).id, 1);
   assert.equal(matchTeam('Dorking', [{ id: 2, name: 'Dorking Wanderers' }]).id, 2);
 });
+
+test('history joins each pick to its stored result and keeps unsettled picks', async () => {
+  const { mergeHistory } = await import('../lib/settlement.js');
+  const pick = (id, date) => ({ sport: 'nba', id, created_at: '2026-12-30T00:00:00Z', data: { start: `${date}T01:00Z`, home: 'A', away: 'B', pick: 'A', chance: 60 } });
+  const out = mergeHistory([pick('1', '2026-12-29'), pick('2', '2026-12-31')], [{ sport: 'nba', pick_id: '1', won: true, score: '100-90' }]);
+  assert.deepEqual(out.map(h => h.won), [null, true]);
+});
+
+test('NBL file rows separate played and scheduled games', async () => {
+  const { parseCsv } = await import('../lib/nbl-csv.js');
+  const head = 'match_id,match_status,home_team_id,away_team_id,home_score_string,away_score_string,match_time_utc,at_neutral_venue,home_team_name,away_team_name';
+  const rows = parseCsv(`${head}\n1,COMPLETE,h,a,90,80,2026-12-27T06:00:00,0,"H, one",A\n2,SCHEDULED,h,a,NA,NA,2027-01-02T06:00:00,NA,H,A`);
+  assert.equal(rows[0][0], '2026-12-27'); assert.equal(rows[0][7], 'H, one'); assert.equal(rows[1][0], '');
+});
