@@ -16,6 +16,9 @@ nav button{font-size:13px;flex:1;border:0;border-radius:0;background:none;color:
 .bar{height:6px;background:#27344d;border-radius:9px;margin:8px 0}.bar i{display:block;height:6px;background:#38e08a;border-radius:9px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{background:#0b1220;border-radius:8px;padding:4px 8px;font-size:13px}
 select,input{width:100%;margin-top:10px}
+.filters{display:grid;gap:6px}.filters select{margin:0}.final{font-weight:700;margin-bottom:4px}
+.mk{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-top:1px solid #27344d;padding:8px 0;font-size:14px}.good{color:#38e08a}.bad{color:#ff7b7b}
+summary{padding:12px 0;font-weight:700}
 </style></head><body><main>
 <header><h1>Edge <b>XI</b></h1><button class="go" id="refresh">Update picks</button></header>
 <p class="muted">Research only: model estimates, not approved recommendations.</p><p class="muted" id="status"></p><div id="view"></div>
@@ -60,36 +63,66 @@ function card(g){
   c.append(row,bar,chips);return c;
 }
 
-function recordView(view){
-  for(const [key,name] of Object.entries(SPORTS)){
-    const r=data[key]?.record,c=el('div','card');c.append(el('div','teams',name));
-    if(!r)c.append(el('div','muted','Not loaded yet'));
-    else{
-      const rows=key==='predict'?[['Result picks',r.result_won,r.result_lost]]:[['Picks rated 70%+',r.strong_won,r.strong_lost],['All winners',r.won,r.lost]];
-      for(const [label,w,l] of rows)c.append(el('div',null,label+': '+w+' won, '+l+' lost'+(w+l?' ('+Math.round(100*w/(w+l))+'%)':'')));
-    }
-    for(const t of data[key]?.tests||[])c.append(el('div','muted',t.league+' past test: '+t.accuracy+'% of '+t.games+' (home team always: '+t.home+'%), rated 70%+ '+t.strongAccuracy+'% of '+t.strong));
-    view.append(c);
-  }
-}
+let history=null,historyError='',filter={sport:'All',status:'All',date:'All'};
+const FILTERS={sport:['All','Top picks (70%+)','Football','NBA','EuroLeague','EuroCup','NBL'],status:['All','Won','Lost','Waiting'],date:['All','Today','Yesterday','Last 7 days']};
+const lagosDay=ms=>new Date(ms).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});
 
-async function loadHistory(view){
+async function loadHistory(){
   try{
     const r=await fetch('/api/data-coverage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'history',token})});
     const d=await r.json();if(!d.ok)throw new Error(d.error);
-    view.append(el('h3',null,'Every saved pick'));
-    if(!d.history.length)view.append(el('div','muted','Nothing saved yet.'));
-    for(const h of d.history){
-      const c=el('div','card');
-      c.append(el('div','muted',h.league+' · '+h.date+' · saved '+when(h.saved)),el('div','teams',h.home+' v '+h.away),
-        el('div',null,h.pick+' · '+h.chance+'%'),el('div','muted',h.won==null?'Waiting for result':(h.won?'✅ Won':'❌ Lost')+' · home-away '+h.score));
-      view.append(c);
-    }
-  }catch(e){view.append(el('div','muted','History: '+e.message))}
+    history=d.history;historyError='';
+  }catch(e){historyError=e.message}
+  if(tab==='record')render();
+}
+
+function matches(h){
+  const {sport,status,date}=filter,now=Date.now();
+  if(sport.startsWith('Top')?h.chance<70:sport!=='All'&&h.group!==sport)return false;
+  if(status!=='All'&&(h.won==null?'Waiting':h.won?'Won':'Lost')!==status)return false;
+  if(date==='Today')return h.date===lagosDay(now);
+  if(date==='Yesterday')return h.date===lagosDay(now-864e5);
+  if(date==='Last 7 days')return h.date>lagosDay(now-7*864e5)&&h.date<=lagosDay(now);
+  return true;
+}
+
+function outcomeCard(h){
+  const c=el('div','card'),score=h.score?h.score.replace('-','–'):null;
+  c.append(el('div','muted',h.league+' · '+new Date(h.date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short'})),el('div','teams',h.home+' v '+h.away),
+    el('div',score?'final':'muted',score?'Final: '+h.home+' '+score+' '+h.away:'Waiting for result'));
+  for(const m of h.markets){
+    const row=el('div','mk');
+    const said=el('div');said.append(el('div','muted',m.market),el('div',null,m.said+(m.chance!=null?', '+m.chance+'%':'')));
+    const got=el('div',m.ok==null?'muted':m.ok?'good':'bad',m.happened==null?'—':(m.ok==null?'':m.ok?'✅ ':'❌ ')+m.happened);
+    row.append(said,got);c.append(row);
+  }
+  return c;
+}
+
+function recordView(view){
+  const bar=el('div','filters');
+  for(const [key,options] of Object.entries(FILTERS)){
+    const s=el('select');for(const n of options){const o=el('option',null,key==='status'&&n==='All'?'Any status':key==='date'&&n==='All'?'Any date':n==='All'?'All sports':n);o.value=n;s.append(o)}
+    s.value=filter[key];s.onchange=()=>{filter[key]=s.value;render()};bar.append(s);
+  }
+  view.append(bar);
+  if(historyError)view.append(el('div','card','Could not load records: '+historyError));
+  if(!history){if(!historyError)view.append(el('div','card','Loading records...'));return}
+  const list=history.filter(matches),totals={};
+  for(const h of list)for(const m of h.markets)if(m.ok!=null){const t=totals[m.market]??=[0,0];t[m.ok?0:1]++}
+  const sum=el('div','card');sum.append(el('div','teams','Scorecard for these filters'));
+  for(const [name,[w,l]] of Object.entries(totals))sum.append(el('div',null,(name==='Result'?'Football result':name)+': '+w+' won, '+l+' lost ('+Math.round(100*w/(w+l))+'%)'));
+  if(!Object.keys(totals).length)sum.append(el('div','muted','Nothing finished yet.'));
+  view.append(sum);
+  const finished=list.filter(h=>h.won!=null),waiting=list.filter(h=>h.won==null).reverse();
+  if(finished.length)view.append(el('h3',null,'Finished ('+finished.length+')'),...finished.map(outcomeCard));
+  if(waiting.length){const box=el('details');box.open=!finished.length;box.append(el('summary',null,'Waiting ('+waiting.length+')'),...waiting.map(outcomeCard));view.append(box)}
+  if(!list.length)view.append(el('div','card','No picks match these filters.'));
 }
 
 function render(){
-  $('nav').replaceChildren(...Object.entries(TABS).map(([k,v])=>{const b=el('button',k===tab?'on':'',v);b.onclick=()=>{tab=k;league='';render()};return b}));
+  if(tab==='record'&&!history&&!historyError&&token&&!busy)loadHistory();
+  $('nav').replaceChildren(...Object.entries(TABS).map(([k,v])=>{const b=el('button',k===tab?'on':'',v);b.onclick=()=>{tab=k;league='';if(k==='record'){history=null;historyError=''}render()};return b}));
   const view=$('view');view.replaceChildren();$('refresh').disabled=busy;
   if(!token){
     const c=el('div','card'),input=el('input'),save=el('button','go','Unlock');
@@ -97,7 +130,7 @@ function render(){
     save.onclick=()=>{token=input.value.trim();if(token){write('xi',token);update()}};
     c.append(el('div','teams','Enter your password once'),input,save);view.append(c);return;
   }
-  if(tab==='record'){recordView(view);return loadHistory(view)}
+  if(tab==='record')return recordView(view);
   let list=tab==='home'?Object.keys(SPORTS).flatMap(games).filter(g=>g.chance>=65).sort((a,b)=>b.chance-a.chance):games(tab).sort((a,b)=>a.start-b.start);
   if(tab!=='home'){
     const names=[...new Set(list.map(g=>g.league))].sort();
@@ -124,7 +157,7 @@ async function update(){
       data[action]=d;(d.problems||[]).forEach(p=>problems.push(p));render();
     }catch(e){problems.push(SPORTS[action]+': '+e.message)}
   }));
-  busy=false;
+  busy=false;history=null;historyError='';
   if(locked){token='';write('xi','');$('status').textContent='Wrong password';return render()}
   write('xi-data',JSON.stringify(data));
   if(!problems.length)write('xi-at',String(Date.now()));

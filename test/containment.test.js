@@ -55,3 +55,11 @@ test('NBL file rows separate played and scheduled games', async () => {
   const rows = parseCsv(`${head}\n1,COMPLETE,h,a,90,80,2026-12-27T06:00:00,0,"H, one",A\n2,SCHEDULED,h,a,NA,NA,2027-01-02T06:00:00,NA,H,A`);
   assert.equal(rows[0][0], '2026-12-27'); assert.equal(rows[0][7], 'H, one'); assert.equal(rows[1][0], '');
 });
+
+test('every market is compared with the final score', async () => {
+  const { markets } = await import('../lib/settlement.js');
+  const f = markets('football', { home: 'A', away: 'B', pick: 'A win', confidence: 55, over15: 80, over25: 42, btts: 60 }, '2-0');
+  assert.deepEqual(f.map(m => [m.said, m.ok]), [['A win', true], ['Over 1.5', true], ['Under 2.5', true], ['Yes', false]]);
+  const b = markets('nba', { home: 'W', away: 'R', pick: 'R', chance: 61, margin: '4.0', total: 224, homePoints: 110, awayPoints: 114 }, '106-105');
+  assert.equal(b[0].ok, false); assert.equal(b[1].happened, 'Lost by 1'); assert.equal(b[2].happened, '211, off by 13');
+});
