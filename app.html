@@ -27,6 +27,7 @@ select,input{width:100%;margin-top:10px}
 .time{width:40px;font-size:12px;color:#8b97ad}.tip.high{color:#38e08a}.more{padding:0 0 10px 50px}.one{margin:4px 0;font-size:13px;padding:6px 10px}
 .stat{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px}details.card summary{padding:0}details.card[open] summary{margin-bottom:8px}
 .seg[hidden]{display:none}.item{display:flex;justify-content:space-between;width:100%;border:0;border-bottom:1px solid #27344d;border-radius:0;background:none;padding:16px 4px;text-align:left}.back{border:0;background:none;padding:6px 0;color:#38e08a}h2{font-size:18px;margin:6px 0 10px}
+.right{text-align:center}.usual{font-size:11px;color:#8b97ad}
 </style></head><body><main>
 <header><h1>Edge <b>XI</b></h1><div class="actions"><button class="go" id="refresh">Update</button><button id="menu" aria-label="Menu">☰</button></div></header>
 <p class="muted">Research only: not recommendations.</p><p class="muted" id="status"></p><div class="seg" id="seg"></div><div id="view"></div>
@@ -137,7 +138,9 @@ function pickRow(g){
   names.append(el('div',null,g.home),el('div',null,g.away));
   const tip=g.tag||(g.pick.startsWith(g.home)?'1':g.pick.startsWith(g.away)?'2':'X');
   const time=new Date(g.start).toLocaleTimeString('en-GB',{timeZone:'Africa/Lagos',hour:'2-digit',minute:'2-digit'});
-  top.append(el('div','time',time),names,el('div','tip'+(g.chance>=70?' high':''),tip+' · '+g.chance+'%'));
+  const right=el('div','right');right.append(el('div','tip'+(g.chance>=70?' high':''),tip+' · '+g.chance+'%'));
+  if(g.usual!=null)right.append(el('div','usual','usual '+g.usual+'%'));
+  top.append(el('div','time',time),names,right);
   const more=el('div','more');more.append(el('div','muted',g.league+(g.tag?'':' · '+g.pick)));
   const list=el('div','chips');g.chips.forEach(t=>list.append(el('span',null,t)));more.append(list);
   box.append(top,more);return box;
@@ -149,7 +152,7 @@ function picksView(view){
   marketPicker(view);
   const mk=marketOn();
   let all=Object.keys(SPORTS).flatMap(games);
-  if(mk)all=all.filter(g=>g.sport==='predict'&&g.raw[mk[2]]>=50).map(g=>({...g,tag:mk[0],chance:g.raw[mk[2]]}));
+  if(mk)all=all.filter(g=>g.sport==='predict'&&g.raw[mk[2]]>=50).map(g=>({...g,tag:mk[0],chance:g.raw[mk[2]],usual:g.raw.usual?.[mk[2]]}));
   let list=all.filter(g=>s.startsWith('Top')?g.chance>=70:s==='All'||s===(g.sport==='predict'?'Football':g.sport==='nba'?'NBA':g.league));
   if(s==='Football'){
     const names=[...new Set(list.map(g=>g.league))].sort(),box=el('select','one');
@@ -177,10 +180,16 @@ function recordView(view){
   const mk=marketOn();
   const rows=!mk?history:history.flatMap(h=>{
     const m=h.markets.find(x=>x.market===mk[1]);
-    return m&&(m.said.startsWith('Over')||m.said==='Yes')?[{...h,won:m.ok,chance:m.chance,tag:mk[0]}]:[];
+    return m&&(m.said.startsWith('Over')||m.said==='Yes')?[{...h,won:m.ok,chance:m.chance,tag:mk[0],usual:m.usual}]:[];
   });
   const list=rows.filter(matches),done=list.filter(h=>h.won!=null),won=done.filter(h=>h.won).length;
   view.append(el('div','score-line',done.length?won+' won · '+(done.length-won)+' lost · '+Math.round(100*won/done.length)+'%':'Nothing finished yet'));
+  const known=done.filter(h=>h.usual!=null);
+  if(mk&&known.length){
+    // compare the same matches: your win rate against how often it happens in those leagues
+    const mine=Math.round(100*known.filter(h=>h.won).length/known.length),usual=Math.round(known.reduce((s,h)=>s+h.usual,0)/known.length),gap=mine-usual;
+    view.append(el('div',gap>0?'good':'muted',mk[1]+': you are at '+mine+'% · usual rate '+usual+'% · '+(gap>0?'+':'')+gap));
+  }
   // finished days newest first, then upcoming days soonest first
   const groups=[...done,...list.filter(h=>h.won==null).reverse()];let last='';
   for(const h of groups){
