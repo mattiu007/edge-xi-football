@@ -63,3 +63,11 @@ test('every market is compared with the final score', async () => {
   const b = markets('nba', { home: 'W', away: 'R', pick: 'R', chance: 61, margin: '4.0', total: 224, homePoints: 110, awayPoints: 114 }, '106-105');
   assert.equal(b[0].ok, false); assert.equal(b[1].happened, 'Lost by 1'); assert.equal(b[2].happened, '211, off by 13');
 });
+
+test('history carries the usual league rate for goal markets only', async () => {
+  const { mergeHistory } = await import('../lib/settlement.js');
+  const [h] = mergeHistory([{ sport: 'football', id: 'x', created_at: '2027-01-01T00:00:00Z',
+    data: { date: '2027-01-02', country: 'England', league: 'Premier League', home: 'A', away: 'B', pick: 'A win', confidence: 50, over15: 80, over25: 60, btts: 55 } }],
+    [], { 'England Premier League': { over15: 78, over25: 55, btts: 52 } });
+  assert.deepEqual(h.markets.map(m => m.usual), [undefined, 78, 55, 52]);
+});
