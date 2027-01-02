@@ -52,7 +52,7 @@ const when=t=>new Date(t).toLocaleString('en-GB',{timeZone:'Africa/Lagos',weekda
 function games(sport){
   const picks=data[sport]?.picks||[];
   return picks.map(m=>sport==='predict'?{
-    sport,league:m.country+' '+m.league,start:ukStart(m.date,m.time),home:m.home,away:m.away,
+    sport,raw:m,league:m.country+' '+m.league,start:ukStart(m.date,m.time),home:m.home,away:m.away,
     pick:m.pick,chance:m.confidence,strong:false,
     chips:['Result: '+m.pick+' '+m.confidence+'%','Over 1.5: '+m.over15+'%','Over 2.5: '+m.over25+'%','Both score: '+m.btts+'%']
   }:{
@@ -72,6 +72,15 @@ function card(g){
 }
 
 let history=null,historyError='',filter={sport:'All',status:'All',date:'All'};
+// football markets: [label, tag, record name, field on a pick]
+const MARKETS={'Result':null,'Over 1.5':['O1.5','Over 1.5','over15'],'Over 2.5':['O2.5','Over 2.5','over25'],'Both score':['BTTS','Both score','btts']};
+let market='Result';
+const marketOn=()=>filter.sport==='Football'?MARKETS[market]:null;
+function marketPicker(view){
+  if(filter.sport!=='Football')return;
+  const s=el('select','one');for(const n in MARKETS){const o=el('option',null,n==='Result'?'Market: Result (1X2)':'Market: '+n);o.value=n;s.append(o)}
+  s.value=market;s.onchange=()=>{market=s.value;render()};view.append(s);
+}
 const FILTERS={sport:['All','Top picks (70%+)','Football','NBA','EuroLeague','EuroCup','NBL'],status:['All','Won','Lost','Waiting'],date:['All','Today','Yesterday','Last 7 days']};
 const lagosDay=ms=>new Date(ms).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});
 
@@ -102,7 +111,7 @@ function matchRow(h){
   box.open=openRows.has(id);box.ontoggle=()=>box.open?openRows.add(id):openRows.delete(id);
   const score=h.score?h.score.split('-'):['',''],teams=el('div','names');
   [h.home,h.away].forEach((n,i)=>{const line=el('div','line');line.append(el('span',null,n),el('b',null,score[i]));teams.append(line)});
-  const tip=h.pick===h.home?'1':h.pick===h.away?'2':h.pick===h.home+' win'?'1':h.pick===h.away+' win'?'2':'X';
+  const tip=h.tag?h.tag:h.pick===h.home?'1':h.pick===h.away?'2':h.pick===h.home+' win'?'1':h.pick===h.away+' win'?'2':'X';
   const badge=el('div','tip '+(h.won==null?'wait':h.won?'win':'loss'),tip+' · '+h.chance+'%');
   top.append(teams,badge);box.append(top);
   for(const m of h.markets){
@@ -126,10 +135,10 @@ function pickRow(g){
   const id=g.sport+g.start+g.home+g.away,box=el('details','match'),top=el('summary'),names=el('div','names');
   box.open=openRows.has(id);box.ontoggle=()=>box.open?openRows.add(id):openRows.delete(id);
   names.append(el('div',null,g.home),el('div',null,g.away));
-  const tip=g.pick.startsWith(g.home)?'1':g.pick.startsWith(g.away)?'2':'X';
+  const tip=g.tag||(g.pick.startsWith(g.home)?'1':g.pick.startsWith(g.away)?'2':'X');
   const time=new Date(g.start).toLocaleTimeString('en-GB',{timeZone:'Africa/Lagos',hour:'2-digit',minute:'2-digit'});
   top.append(el('div','time',time),names,el('div','tip'+(g.chance>=70?' high':''),tip+' · '+g.chance+'%'));
-  const more=el('div','more');more.append(el('div','muted',g.league+' · '+g.pick));
+  const more=el('div','more');more.append(el('div','muted',g.league+(g.tag?'':' · '+g.pick)));
   const list=el('div','chips');g.chips.forEach(t=>list.append(el('span',null,t)));more.append(list);
   box.append(top,more);return box;
 }
@@ -137,7 +146,11 @@ function pickRow(g){
 function picksView(view){
   sportChips(view);
   const s=filter.sport;
-  let list=Object.keys(SPORTS).flatMap(games).filter(g=>s.startsWith('Top')?g.chance>=70:s==='All'||s===(g.sport==='predict'?'Football':g.sport==='nba'?'NBA':g.league));
+  marketPicker(view);
+  const mk=marketOn();
+  let all=Object.keys(SPORTS).flatMap(games);
+  if(mk)all=all.filter(g=>g.sport==='predict'&&g.raw[mk[2]]>=50).map(g=>({...g,tag:mk[0],chance:g.raw[mk[2]]}));
+  let list=all.filter(g=>s.startsWith('Top')?g.chance>=70:s==='All'||s===(g.sport==='predict'?'Football':g.sport==='nba'?'NBA':g.league));
   if(s==='Football'){
     const names=[...new Set(list.map(g=>g.league))].sort(),box=el('select','one');
     for(const n of ['',...names]){const o=el('option',null,n||'All leagues');o.value=n;box.append(o)}
@@ -160,7 +173,13 @@ function recordView(view){
   view.append(two);
   if(historyError)view.append(el('div','muted','Could not load records: '+historyError));
   if(!history){if(!historyError)view.append(el('div','muted','Loading records...'));return}
-  const list=history.filter(matches),done=list.filter(h=>h.won!=null),won=done.filter(h=>h.won).length;
+  marketPicker(view);
+  const mk=marketOn();
+  const rows=!mk?history:history.flatMap(h=>{
+    const m=h.markets.find(x=>x.market===mk[1]);
+    return m&&(m.said.startsWith('Over')||m.said==='Yes')?[{...h,won:m.ok,chance:m.chance,tag:mk[0]}]:[];
+  });
+  const list=rows.filter(matches),done=list.filter(h=>h.won!=null),won=done.filter(h=>h.won).length;
   view.append(el('div','score-line',done.length?won+' won · '+(done.length-won)+' lost · '+Math.round(100*won/done.length)+'%':'Nothing finished yet'));
   // finished days newest first, then upcoming days soonest first
   const groups=[...done,...list.filter(h=>h.won==null).reverse()];let last='';
